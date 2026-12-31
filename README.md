@@ -14,6 +14,13 @@ Homebrew をお使いなら、次のコマンドで入ります。
 brew install mktoho12/tap/koyomi
 ```
 
+Windows で Scoop をお使いなら、次の2行です。
+
+```
+scoop bucket add mktoho12 https://github.com/mktoho12/scoop-bucket
+scoop install mktoho12/koyomi
+```
+
 そのほかの場合も、[インストール方法](https://koyomi.mktoho.dev/#install)にあるコマンドを1つ実行すれば使えます。Mac（Apple シリコン、Intel）、Windows（x86-64）、Linux（x86-64、arm64）用があります
 
 ## 自分で作る
