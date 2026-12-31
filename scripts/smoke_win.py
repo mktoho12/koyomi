@@ -8,5 +8,6 @@ while time.time() < end and p.isalive():
     except EOFError: break
     if not sent and "師走" in out and "終了" in out: p.write("q"); sent = True
 time.sleep(1)
-print("drawn:", sent, "exit:", p.exitstatus, "chars:", len(out))
-sys.exit(0 if sent and not p.isalive() and p.exitstatus == 0 else 1)
+full = "48;2;" in out  # WT_SESSION が無くてもフルカラーで描くこと
+print("truecolor:", full, "drawn:", sent, "exit:", p.exitstatus, "chars:", len(out))
+sys.exit(0 if full and sent and not p.isalive() and p.exitstatus == 0 else 1)

@@ -4,7 +4,7 @@ namespace koyomi
 enum Msg { PickMonth { index: u64 } }
 
 @derive(Copy)
-struct State { today: std.time.Date, selected: std.time.Date, zoom: bool }
+struct State { today: std.time.Date, selected: std.time.Date, zoom: bool, plain: bool = false }
 
 const BG: u32 = 0x0f1219
 const PANEL: u32 = 0x171b26
@@ -15,7 +15,29 @@ const RED: u32 = 0xff6b6b
 const BLUE: u32 = 0x6cb6ff
 const GOLD: u32 = 0xf4c95d
 
-fn rgb(c: u32) -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(c) }
+/// 文字と線の色。16 色しか出ない端末（`plain`）では、近い色への自動変換に任せず、読みやすい色を選ぶ。
+fn ink(s: State, c: u32) -> ui.tokens.PackedColor {
+    if !s.plain { return ui.tokens.PackedColor.hex(c) }
+    match c {
+        RED => ui.tokens.PackedColor.ansi(9),
+        BLUE => ui.tokens.PackedColor.ansi(12),
+        GOLD => ui.tokens.PackedColor.ansi(11),
+        LINE => ui.tokens.PackedColor.ansi(8),
+        INK | MUTED => ui.tokens.PackedColor.default(),
+        _ => ui.tokens.PackedColor.ansi(14),
+    }
+}
+
+/// 背景の色。16 色では暗い紺が原色の青になってしまうので、塗らない。
+fn surface(s: State, c: u32) -> ui.tokens.PackedColor {
+    if s.plain { ui.tokens.PackedColor.default() } else { ui.tokens.PackedColor.hex(c) }
+}
+
+/// 選んだ日の色。
+fn selected_style(s: State) -> tui.Style {
+    if s.plain { return .{ reverse: true, bold: true } }
+    .{ foreground: ink(s, BG), background: ink(s, GOLD), bold: true }
+}
 
 /// 月ごとの季節の色。
 fn month_color(index: u64) -> u32 {
@@ -31,9 +53,9 @@ fn day_color(d: std.time.Date) -> u32 {
 }
 
 fn day_style(s: State, d: std.time.Date) -> tui.Style {
-    if d == s.selected { return .{ foreground: rgb(BG), background: rgb(GOLD), bold: true } }
-    if d == s.today { return .{ foreground: rgb(GOLD), bold: true, underline: true } }
-    .{ foreground: rgb(day_color(d)), bold: !holiday(d).is_empty() }
+    if d == s.selected { return selected_style(s) }
+    if d == s.today { return .{ foreground: ink(s, GOLD), bold: true, underline: true } }
+    .{ foreground: ink(s, day_color(d)), bold: !holiday(d).is_empty() }
 }
 
 fn pad2(n: u64) -> str { if n < 10 { " ${n}" } else { "${n}" } }
@@ -52,11 +74,11 @@ fn month_index(d: std.time.Date) -> u64 { d.month.to_u64() - 1 }
 fn draw_month(s: State, index: u64, framed: bool, mut v: tui.View<Msg>) {
     let first = month_start(s.selected.year, index)
     let active = month_index(s.selected) == index
-    let tint = rgb(month_color(index))
+    let tint = ink(s, month_color(index))
     let frame = tui.Box {
-        background: rgb(if framed { PANEL } else { BG }),
+        background: surface(s, if framed { PANEL } else { BG }),
         border: if framed { .Rounded } else { .None },
-        border_color: if active { tint } else { rgb(LINE) },
+        border_color: if active { tint } else { ink(s, LINE) },
         padding: .x(1),
     }
     v.col_keyed("m${index}", frame) { mut v =>
@@ -64,12 +86,12 @@ fn draw_month(s: State, index: u64, framed: bool, mut v: tui.View<Msg>) {
         v.rich { mut v =>
             v.span(if active { "▌" } else { " " }, .{ foreground: tint })
             v.span("${index + 1}月 ", .{ foreground: tint, bold: true })
-            v.span(month_poem(index), .{ foreground: rgb(MUTED) })
+            v.span(month_poem(index), .{ foreground: ink(s, MUTED) })
         }
         v.rich { mut v =>
             for w in 0..7u64 {
                 let c = if w == 0 { RED } else if w == 6 { BLUE } else { MUTED }
-                v.span(weekday_name(w), .{ foreground: rgb(c), dim: true })
+                v.span(weekday_name(w), .{ foreground: ink(s, c), dim: true })
                 if w < 6 { v.span(" ") }
             }
         }
@@ -96,18 +118,18 @@ fn draw_month(s: State, index: u64, framed: bool, mut v: tui.View<Msg>) {
 fn draw_zoom(s: State, width: u64, height: u64, mut v: tui.View<Msg>) {
     let index = month_index(s.selected)
     let first = month_start(s.selected.year, index)
-    let tint = rgb(month_color(index))
+    let tint = ink(s, month_color(index))
     let cell_w = fit(width / 7, 1, 6, 16)
     let cell_h = fit(height / 6, 2, 1, 4)
-    v.col(tui.Box { background: rgb(PANEL), border: .Rounded, border_color: tint, padding: .x(1) }) { mut v =>
+    v.col(tui.Box { background: surface(s, PANEL), border: .Rounded, border_color: tint, padding: .x(1) }) { mut v =>
         v.rich { mut v =>
             v.span("${index + 1}月 ", .{ foreground: tint, bold: true })
-            v.span(month_poem(index), .{ foreground: rgb(MUTED) })
+            v.span(month_poem(index), .{ foreground: ink(s, MUTED) })
         }
         v.row { mut v =>
             for w in 0..7u64 {
                 let c = if w == 0 { RED } else if w == 6 { BLUE } else { MUTED }
-                v.text(weekday_name(w), .{ foreground: rgb(c), width: .Fixed(cell_w) })
+                v.text(weekday_name(w), .{ foreground: ink(s, c), width: .Fixed(cell_w) })
             }
         }
         let lead = weekday_index(first)
@@ -121,7 +143,7 @@ fn draw_zoom(s: State, width: u64, height: u64, mut v: tui.View<Msg>) {
                             let d = std.time.add_days(first, (cell - lead).to_i64())
                             v.rich { mut v => v.span(pad2(cell - lead + 1), day_style(s, d)) }
                             if cell_h > 1 {
-                                v.text(holiday(d), .{ foreground: rgb(RED), width: .Fixed(cell_w - 1) })
+                                v.text(holiday(d), .{ foreground: ink(s, RED), width: .Fixed(cell_w - 1) })
                             }
                         }
                     }
@@ -150,19 +172,19 @@ fn draw_header(s: State, mut v: tui.View<Msg>) {
             for row in 0..3u64 {
                 let line = "${digit_row(y / 1000, row)} ${digit_row(y / 100 % 10, row)} ${digit_row(y / 10 % 10, row)} ${digit_row(y % 10, row)}"
                 let c = if row == 0 { 0xff8a5cu32 } else if row == 1 { 0xf9aa5a } else { GOLD }
-                v.text(line, .{ foreground: rgb(c), bold: true })
+                v.text(line, .{ foreground: ink(s, c), bold: true })
             }
         }
         v.col { mut v =>
-            v.text("令和${y - 2018}年  ${zodiac(year)}", .{ foreground: rgb(INK), bold: true })
+            v.text("令和${y - 2018}年  ${zodiac(year)}", .{ foreground: ink(s, INK), bold: true })
             if s.today.year == year {
                 let n = days_between(new_year(year), s.today)
                 let rest = days_between(s.today, new_year(year + 1)) - 1
                 let greeting = if n < 7 { "あけましておめでとうございます" } else { "きょうは ${date_label(s.today)}" }
-                v.text(greeting, .{ foreground: rgb(GOLD) })
-                v.text("今年の ${n + 1} 日目 / 残り ${rest} 日", .{ foreground: rgb(MUTED) })
+                v.text(greeting, .{ foreground: ink(s, GOLD) })
+                v.text("今年の ${n + 1} 日目 / 残り ${rest} 日", .{ foreground: ink(s, MUTED) })
             } else {
-                v.text("きょうは ${s.today.year}年${date_label(s.today)}", .{ foreground: rgb(MUTED) })
+                v.text("きょうは ${s.today.year}年${date_label(s.today)}", .{ foreground: ink(s, MUTED) })
             }
         }
     }
@@ -173,22 +195,23 @@ fn draw_footer(s: State, mut v: tui.View<Msg>) {
     let name = holiday(d)
     let diff = days_between(s.today, d)
     v.rich { mut v =>
-        v.span(" ${date_label(d)}（${weekday_name(weekday_index(d))}） ", .{ foreground: rgb(BG), background: rgb(GOLD), bold: true })
-        if !name.is_empty() { v.span("  ${name}", .{ foreground: rgb(RED), bold: true }) }
-        if is_forecast(d, s.today) { v.span("（予測）", .{ foreground: rgb(MUTED) }) }
+        v.span(" ${date_label(d)}（${weekday_name(weekday_index(d))}） ", selected_style(s))
+        if !name.is_empty() { v.span("  ${name}", .{ foreground: ink(s, RED), bold: true }) }
+        if is_forecast(d, s.today) { v.span("（予測）", .{ foreground: ink(s, MUTED) }) }
         let away = if diff == 0 { "  今日" } else if diff > 0 { "  あと ${diff} 日" } else { "  ${0 - diff} 日前" }
-        v.span(away, .{ foreground: rgb(INK) })
+        v.span(away, .{ foreground: ink(s, INK) })
     }
-    v.text("←→↑↓ 日  n/p 月  N/P 年  Enter 拡大/年  t 今日  q 終了", .{ foreground: rgb(MUTED) })
+    v.text("←→↑↓ 日  n/p 月  N/P 年  Enter 拡大/年  t 今日  q 終了", .{ foreground: ink(s, MUTED) })
 }
 
-fn draw(s: State, mut v: tui.View<Msg>) {
+fn draw(state: State, mut v: tui.View<Msg>) {
+    let s = State { plain: v.color_depth() is .C16 | .Mono, ..state }
     let width = v.width().to_u64()
     let height = v.height().to_u64()
     // 4 列 x 3 段。枠付きは 1 か月が 24 x 10、枠なしは 22 x 8。
     let framed = width >= 101 && height >= 36
     let fits = framed || (width >= 95 && height >= 30)
-    v.col(tui.Box { width: .Fill, height: .Fill, background: rgb(BG), align: .Center, justify: .Center }) { mut v =>
+    v.col(tui.Box { width: .Fill, height: .Fill, background: surface(s, BG), align: .Center, justify: .Center }) { mut v =>
         v.col { mut v =>
             draw_header(s, mut v)
             if s.zoom || !fits {
@@ -238,7 +261,10 @@ pub fn main() -> u8 fails { std.sys.IoError } {
     provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
         let today = std.time.local(std.sys.Clock.wall())?.date
         let config = tui.RunConfig { title: "koyomi", init_cap: 1024 }
-        let rt = tui.Runtime.new<Msg>(80, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
+        let caps = terminal.caps_from_env()
+        // Windows 10 以降の端末はフルカラーを出せるが、起動のしかたによっては 16 色と判定される
+        if std.os.target() == .Windows && caps.color is .C16 { caps.color = .Truecolor }
+        let rt = tui.Runtime.new<Msg>(80, 24, ui.tokens.Theme.Dark, caps, config)
         let wake = terminal.WakeChannel.open()
         defer terminal.WakeChannel.close(move wake)
         let inbox = std.sync.Channel.new<Msg>(16)
