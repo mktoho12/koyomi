@@ -47,7 +47,8 @@ def page(title,desc,path,up,body,script='',lang='ja'):
 {body}
 <footer>{FOOT[lang]}</footer>
 </div>
-{script}</body>
+{script}<script src="{up}copy.js"></script>
+</body>
 </html>
 '''
 index=f'''<main>
