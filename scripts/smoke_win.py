@@ -1,5 +1,5 @@
 # Windows の疑似コンソールで起動し、描画と q での終了を確かめる（要 pywinpty）
-import sys, time
+import os, sys, time
 from winpty import PtyProcess
 p = PtyProcess.spawn([sys.argv[1]], dimensions=(40, 110))
 out, sent, end = "", False, time.time() + 20
@@ -11,7 +11,8 @@ time.sleep(1)
 full = "48;2;" in out  # WT_SESSION が無くてもフルカラーで描くこと
 print("truecolor:", full, "drawn:", sent, "exit:", p.exitstatus, "chars:", len(out))
 # 日本語の Windows と同じ文字コードでも、--help が化けないこと
-h = PtyProcess.spawn(f'cmd /c "chcp 932 >nul & {sys.argv[1]} --help"', dimensions=(40, 110)); text = ""
+with open("help932.bat", "w") as f: f.write(f'@chcp 932 >nul\n@"{os.path.abspath(sys.argv[1])}" --help\n')
+h = PtyProcess.spawn(["cmd", "/c", "help932.bat"], dimensions=(40, 110)); text = ""
 while True:
     try: text += h.read(65536)
     except EOFError: break
