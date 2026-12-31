@@ -1,0 +1,249 @@
+/// 画面に出す文章。日本語と英語の両方をここにまとめる。
+/// 英語の側では、日本語フォントがなくても読めるように、日本語の文字を使わない。
+namespace koyomi
+
+@derive(Copy)
+pub enum Lang { Ja, En }
+
+/// Windows の表示言語を調べる。Mac と Linux は環境変数でわかる。
+extern service WinLang {
+    @target(os: "windows")
+    fn ui_language() -> u16 = "GetUserDefaultUILanguage";
+}
+
+/// `ja`、`en_US.UTF-8` のような指定から言語を決める。日本語でなければ英語。
+fn lang_of(locale: str) -> Lang { if locale.starts_with("ja") { .Ja } else { .En } }
+
+/// 環境に合わせて言語を選ぶ。環境変数の優先順は POSIX の決まりに合わせる。
+fn detect_lang() -> Lang needs { std.sys.Env, WinLang } {
+    for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if std.sys.Env.var_non_empty(name) is .Some(v) { return lang_of(v) }
+    }
+    // 下位 10 ビットが言語の番号で、0x11 が日本語
+    if std.os.target() == .Windows && (WinLang.ui_language() & 0x3ff) == 0x11 { return .Ja }
+    .En
+}
+
+pub fn weekday_name(lang: Lang, i: u64) -> str {
+    match lang {
+        .Ja => match i { 0 => "日", 1 => "月", 2 => "火", 3 => "水", 4 => "木", 5 => "金", _ => "土" },
+        .En => match i { 0 => "Su", 1 => "Mo", 2 => "Tu", 3 => "We", 4 => "Th", 5 => "Fr", _ => "Sa" },
+    }
+}
+
+fn month_en(index: u64) -> str {
+    match index {
+        0 => "January", 1 => "February", 2 => "March", 3 => "April", 4 => "May", 5 => "June",
+        6 => "July", 7 => "August", 8 => "September", 9 => "October", 10 => "November", _ => "December",
+    }
+}
+
+fn month_short(index: u64) -> str {
+    match index {
+        0 => "Jan", 1 => "Feb", 2 => "Mar", 3 => "Apr", 4 => "May", 5 => "Jun",
+        6 => "Jul", 7 => "Aug", 8 => "Sep", 9 => "Oct", 10 => "Nov", _ => "Dec",
+    }
+}
+
+pub fn month_name(lang: Lang, index: u64) -> str {
+    match lang { .Ja => "${index + 1}月", .En => month_en(index) }
+}
+
+/// 月の名前に添える和名。英語では出さない。
+pub fn month_note(lang: Lang, index: u64) -> str {
+    match lang { .Ja => month_poem(index), .En => "" }
+}
+
+/// `holiday` が返す名前を、表示する言語に直す。
+pub fn holiday_label(lang: Lang, name: str) -> str {
+    if lang is .Ja { return name.clone() }
+    match name {
+        "" => "",
+        "元日" => "New Year's Day",
+        "成人の日" => "Coming of Age Day",
+        "建国記念の日" => "National Foundation Day",
+        "天皇誕生日" => "Emperor's Birthday",
+        "春分の日" => "Vernal Equinox Day",
+        "昭和の日" => "Showa Day",
+        "憲法記念日" => "Constitution Memorial Day",
+        "みどりの日" => "Greenery Day",
+        "こどもの日" => "Children's Day",
+        "海の日" => "Marine Day",
+        "山の日" => "Mountain Day",
+        "敬老の日" => "Respect for the Aged Day",
+        "秋分の日" => "Autumnal Equinox Day",
+        "スポーツの日" => "Sports Day",
+        "文化の日" => "Culture Day",
+        "勤労感謝の日" => "Labor Thanksgiving Day",
+        "振替休日" => "Substitute Holiday",
+        "国民の休日" => "Citizens' Holiday",
+        _ => "Holiday",
+    }
+}
+
+fn zodiac_en(year: i32) -> str {
+    match (year - 4).to_u64() % 12 {
+        0 => "Rat", 1 => "Ox", 2 => "Tiger", 3 => "Rabbit", 4 => "Dragon", 5 => "Snake",
+        6 => "Horse", 7 => "Sheep", 8 => "Monkey", 9 => "Rooster", 10 => "Dog", _ => "Boar",
+    }
+}
+
+pub fn era_line(lang: Lang, year: i32) -> str {
+    let reiwa = year - 2018
+    match lang {
+        .Ja => "令和${reiwa}年  ${zodiac(year)}",
+        .En => "Reiwa ${reiwa}  Year of the ${zodiac_en(year)}",
+    }
+}
+
+pub fn date_label(lang: Lang, d: std.time.Date) -> str {
+    let m = d.month.to_u64()
+    let day = d.day.to_u64()
+    match lang { .Ja => "${m}月${day}日", .En => "${month_short(m - 1)} ${day}" }
+}
+
+pub fn selected_label(lang: Lang, d: std.time.Date) -> str {
+    let w = weekday_index(d)
+    match lang {
+        .Ja => " ${date_label(lang, d)}（${weekday_name(lang, w)}） ",
+        .En => {
+            let name = match w { 0 => "Sun", 1 => "Mon", 2 => "Tue", 3 => "Wed", 4 => "Thu", 5 => "Fri", _ => "Sat" }
+            " ${name}, ${date_label(lang, d)} "
+        }
+    }
+}
+
+pub fn greeting(lang: Lang) -> str {
+    match lang { .Ja => "あけましておめでとうございます", .En => "Happy New Year!" }
+}
+
+pub fn today_line(lang: Lang, d: std.time.Date, with_year: bool) -> str {
+    let label = date_label(lang, d)
+    match lang {
+        .Ja => if with_year { "きょうは ${d.year}年${label}" } else { "きょうは ${label}" },
+        .En => if with_year { "Today is ${label}, ${d.year}" } else { "Today is ${label}" },
+    }
+}
+
+/// `n` は今年の何日目か、`rest` は残りの日数。
+pub fn progress_line(lang: Lang, n: i64, rest: i64) -> str {
+    match lang {
+        .Ja => "今年の ${n} 日目 / 残り ${rest} 日",
+        .En => "Day ${n} / ${rest} ${days_word(rest)} left",
+    }
+}
+
+fn days_word(n: i64) -> str { if n == 1 { "day" } else { "days" } }
+
+pub fn away_label(lang: Lang, diff: i64) -> str {
+    match lang {
+        .Ja => if diff == 0 { "今日" } else if diff > 0 { "あと ${diff} 日" } else { "${0 - diff} 日前" },
+        .En => if diff == 0 { "today" } else if diff > 0 { "in ${diff} ${days_word(diff)}" } else { "${0 - diff} ${days_word(0 - diff)} ago" },
+    }
+}
+
+pub fn forecast_mark(lang: Lang) -> str {
+    match lang { .Ja => "（予測）", .En => " (estimate)" }
+}
+
+pub fn key_line(lang: Lang) -> str {
+    match lang {
+        .Ja => "←→↑↓ 日  n/p 月  N/P 年  Enter 拡大/年  t 今日  q 終了",
+        .En => "←→↑↓ day  n/p month  N/P year  Enter zoom  t today  q quit",
+    }
+}
+
+pub fn unknown_option(lang: Lang, arg: str) -> str {
+    match lang {
+        .Ja => "koyomi: 「${arg}」という指定はありません。使い方は koyomi --help で見られます。",
+        .En => "koyomi: unknown option '${arg}'. Run 'koyomi --help' for usage.",
+    }
+}
+
+pub fn bad_lang(lang: Lang) -> str {
+    match lang {
+        .Ja => "koyomi: --lang には ja か en を指定してください。例: koyomi --lang en",
+        .En => "koyomi: --lang takes 'ja' or 'en'. Example: koyomi --lang en",
+    }
+}
+
+pub fn no_terminal(lang: Lang) -> str {
+    match lang {
+        .Ja => "koyomi: 画面を描けません。パイプやファイルにつながず、ターミナルで直接起動してください。",
+        .En => "koyomi: cannot draw here. Run it directly in a terminal, without pipes or redirection.",
+    }
+}
+
+pub fn help(lang: Lang) -> str {
+    match lang { .Ja => HELP_JA, .En => HELP_EN }
+}
+
+const HELP_JA: str = "koyomi - ターミナルで1年分を見られるカレンダー
+
+使い方:
+  koyomi               今日の日付で開く
+  koyomi --lang en     英語で表示する（ja で日本語）
+  koyomi -h, --help    この説明を出す
+  koyomi -V, --version 版の番号を出す
+
+指定がなければ、パソコンの言語に合わせます。
+
+キー:
+  ← → ↑ ↓      日を移動
+  n / p        次の月 / 前の月
+  N / P        次の年 / 前の年
+  Enter        1か月の拡大と年表示の切り替え
+  t            今日に戻る
+  q            終了
+
+くわしい使い方: https://koyomi.mktoho.dev/
+不具合の報告:   https://github.com/mktoho12/koyomi/issues
+"
+
+const HELP_EN: str = "koyomi - a year at a glance in your terminal, with Japanese holidays
+
+Usage:
+  koyomi               open at today's date
+  koyomi --lang ja     show in Japanese (en for English)
+  koyomi -h, --help    show this help
+  koyomi -V, --version show the version
+
+Without --lang, koyomi follows your system language.
+
+Keys:
+  arrow keys   move by day or week
+  n / p        next / previous month
+  N / P        next / previous year
+  Enter        switch between one month and the whole year
+  t            back to today
+  q            quit
+
+Website:     https://koyomi.mktoho.dev/
+Report bugs: https://github.com/mktoho12/koyomi/issues
+"
+
+fn is_ascii(s: str) -> bool {
+    for i in 0..s.len() { if s.byte(i) >= 128 { return false } }
+    true
+}
+
+test "English text needs no Japanese font" {
+    let d = new_year(FIRST_YEAR)
+    while d.year <= LAST_YEAR {
+        let name = holiday(d)
+        if !name.is_empty() {
+            let label = holiday_label(.En, name)
+            assert is_ascii(label)
+            assert label != "Holiday"
+        }
+        d = std.time.add_days(d, 1)
+    }
+    assert is_ascii(help(.En))
+    assert era_line(.En, 2027) == "Reiwa 9  Year of the Sheep"
+}
+
+test "the language follows the locale" {
+    assert lang_of("ja_JP.UTF-8") is .Ja
+    assert lang_of("en_US.UTF-8") is .En
+    assert lang_of("C.UTF-8") is .En
+}

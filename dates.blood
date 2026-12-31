@@ -24,10 +24,6 @@ pub fn weekday_index(d: std.time.Date) -> u64 {
     }
 }
 
-pub fn weekday_name(i: u64) -> str {
-    match i { 0 => "日", 1 => "月", 2 => "火", 3 => "水", 4 => "木", 5 => "金", _ => "土" }
-}
-
 pub fn in_range(d: std.time.Date) -> bool { d.year >= FIRST_YEAR && d.year <= LAST_YEAR }
 
 /// `d` を `days` 日動かす。扱う年の外には出ない。

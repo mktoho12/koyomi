@@ -4,7 +4,7 @@ namespace koyomi
 enum Msg { PickMonth { index: u64 } }
 
 @derive(Copy)
-struct State { today: std.time.Date, selected: std.time.Date, zoom: bool, plain: bool = false }
+struct State { today: std.time.Date, selected: std.time.Date, zoom: bool, lang: Lang, plain: bool = false }
 
 const BG: u32 = 0x0f1219
 const PANEL: u32 = 0x171b26
@@ -60,8 +60,6 @@ fn day_style(s: State, d: std.time.Date) -> tui.Style {
 
 fn pad2(n: u64) -> str { if n < 10 { " ${n}" } else { "${n}" } }
 
-fn date_label(d: std.time.Date) -> str { "${d.month.to_u64()}月${d.day.to_u64()}日" }
-
 /// `size - margin` を `lo` 以上 `hi` 以下に収める。
 fn fit(size: u64, margin: u64, lo: u64, hi: u64) -> u16 {
     if size < lo + margin { return lo.to_u16() }
@@ -85,13 +83,13 @@ fn draw_month(s: State, index: u64, framed: bool, mut v: tui.View<Msg>) {
         v.on_click(.PickMonth(index))
         v.rich { mut v =>
             v.span(if active { "▌" } else { " " }, .{ foreground: tint })
-            v.span("${index + 1}月 ", .{ foreground: tint, bold: true })
-            v.span(month_poem(index), .{ foreground: ink(s, MUTED) })
+            v.span("${month_name(s.lang, index)} ", .{ foreground: tint, bold: true })
+            v.span(month_note(s.lang, index), .{ foreground: ink(s, MUTED) })
         }
         v.rich { mut v =>
             for w in 0..7u64 {
                 let c = if w == 0 { RED } else if w == 6 { BLUE } else { MUTED }
-                v.span(weekday_name(w), .{ foreground: ink(s, c), dim: true })
+                v.span(weekday_name(s.lang, w), .{ foreground: ink(s, c), dim: true })
                 if w < 6 { v.span(" ") }
             }
         }
@@ -121,15 +119,17 @@ fn draw_zoom(s: State, width: u64, height: u64, mut v: tui.View<Msg>) {
     let tint = ink(s, month_color(index))
     let cell_w = fit(width / 7, 1, 6, 16)
     let cell_h = fit(height / 6, 2, 1, 4)
+    // 英語でいちばん長い単語（12 文字）が収まらない幅では、折り返さずに「…」で省く
+    let wrap = cell_h > 2 && (s.lang is .Ja || cell_w > 12)
     v.col(tui.Box { background: surface(s, PANEL), border: .Rounded, border_color: tint, padding: .x(1) }) { mut v =>
         v.rich { mut v =>
-            v.span("${index + 1}月 ", .{ foreground: tint, bold: true })
-            v.span(month_poem(index), .{ foreground: ink(s, MUTED) })
+            v.span("${month_name(s.lang, index)} ", .{ foreground: tint, bold: true })
+            v.span(month_note(s.lang, index), .{ foreground: ink(s, MUTED) })
         }
         v.row { mut v =>
             for w in 0..7u64 {
                 let c = if w == 0 { RED } else if w == 6 { BLUE } else { MUTED }
-                v.text(weekday_name(w), .{ foreground: ink(s, c), width: .Fixed(cell_w) })
+                v.text(weekday_name(s.lang, w), .{ foreground: ink(s, c), width: .Fixed(cell_w) })
             }
         }
         let lead = weekday_index(first)
@@ -143,7 +143,7 @@ fn draw_zoom(s: State, width: u64, height: u64, mut v: tui.View<Msg>) {
                             let d = std.time.add_days(first, (cell - lead).to_i64())
                             v.rich { mut v => v.span(pad2(cell - lead + 1), day_style(s, d)) }
                             if cell_h > 1 {
-                                v.text(holiday(d), .{ foreground: ink(s, RED), width: .Fixed(cell_w - 1) })
+                                v.text(holiday_label(s.lang, holiday(d)), .{ foreground: ink(s, RED), width: .Fixed(cell_w - 1), wrap })
                             }
                         }
                     }
@@ -176,15 +176,14 @@ fn draw_header(s: State, mut v: tui.View<Msg>) {
             }
         }
         v.col { mut v =>
-            v.text("令和${y - 2018}年  ${zodiac(year)}", .{ foreground: ink(s, INK), bold: true })
+            v.text(era_line(s.lang, year), .{ foreground: ink(s, INK), bold: true })
             if s.today.year == year {
                 let n = days_between(new_year(year), s.today)
                 let rest = days_between(s.today, new_year(year + 1)) - 1
-                let greeting = if n < 7 { "あけましておめでとうございます" } else { "きょうは ${date_label(s.today)}" }
-                v.text(greeting, .{ foreground: ink(s, GOLD) })
-                v.text("今年の ${n + 1} 日目 / 残り ${rest} 日", .{ foreground: ink(s, MUTED) })
+                v.text(if n < 7 { greeting(s.lang) } else { today_line(s.lang, s.today, false) }, .{ foreground: ink(s, GOLD) })
+                v.text(progress_line(s.lang, n + 1, rest), .{ foreground: ink(s, MUTED) })
             } else {
-                v.text("きょうは ${s.today.year}年${date_label(s.today)}", .{ foreground: ink(s, MUTED) })
+                v.text(today_line(s.lang, s.today, true), .{ foreground: ink(s, MUTED) })
             }
         }
     }
@@ -195,13 +194,12 @@ fn draw_footer(s: State, mut v: tui.View<Msg>) {
     let name = holiday(d)
     let diff = days_between(s.today, d)
     v.rich { mut v =>
-        v.span(" ${date_label(d)}（${weekday_name(weekday_index(d))}） ", selected_style(s))
-        if !name.is_empty() { v.span("  ${name}", .{ foreground: ink(s, RED), bold: true }) }
-        if is_forecast(d, s.today) { v.span("（予測）", .{ foreground: ink(s, MUTED) }) }
-        let away = if diff == 0 { "  今日" } else if diff > 0 { "  あと ${diff} 日" } else { "  ${0 - diff} 日前" }
-        v.span(away, .{ foreground: ink(s, INK) })
+        v.span(selected_label(s.lang, d), selected_style(s))
+        if !name.is_empty() { v.span("  ${holiday_label(s.lang, name)}", .{ foreground: ink(s, RED), bold: true }) }
+        if is_forecast(d, s.today) { v.span(forecast_mark(s.lang), .{ foreground: ink(s, MUTED) }) }
+        v.span("  ${away_label(s.lang, diff)}", .{ foreground: ink(s, INK) })
     }
-    v.text("←→↑↓ 日  n/p 月  N/P 年  Enter 拡大/年  t 今日  q 終了", .{ foreground: ink(s, MUTED) })
+    v.text(key_line(s.lang), .{ foreground: ink(s, MUTED) })
 }
 
 fn draw(state: State, mut v: tui.View<Msg>) {
@@ -253,66 +251,64 @@ fn on_key(mut s: State, ev: terminal.Event) -> tui.Action {
     .Redraw
 }
 
-fn start(today: std.time.Date) -> State {
-    State { today, selected: if in_range(today) { today } else { new_year(LAST_YEAR) }, zoom: false }
+fn start(today: std.time.Date, lang: Lang) -> State {
+    State { today, selected: if in_range(today) { today } else { new_year(LAST_YEAR) }, zoom: false, lang }
 }
 
 /// `package.blood` の version と同じにする。ずれるとリリースのときに失敗する。
 const VERSION: str = "1.1.0"
 
-const HELP: str = "koyomi - ターミナルで1年分を見られるカレンダー
+enum Ask { Open, Help, Version, BadLang, Unknown { arg: str } }
 
-使い方:
-  koyomi               今日の日付で開く
-  koyomi -h, --help    この説明を出す
-  koyomi -V, --version 版の番号を出す
-
-キー:
-  ← → ↑ ↓      日を移動
-  n / p        次の月 / 前の月
-  N / P        次の年 / 前の年
-  Enter        1か月の拡大と年表示の切り替え
-  t            今日に戻る
-  q            終了
-
-くわしい使い方: https://koyomi.mktoho.dev/
-不具合の報告:   https://github.com/mktoho12/koyomi/issues
-"
-
-enum Ask { Open, Help, Version, Unknown { arg: str } }
+struct Args { ask: Ask, lang: Option<Lang> }
 
 /// 引数を読む。`--help` は、ほかに何が付いていても優先する。
-fn parse(args: [str]) -> Ask {
+fn parse(args: [str]) -> Args {
     let ask: Ask = .Open
-    for a in args {
-        match a {
-            "-h" | "--help" => return .Help,
-            "-V" | "--version" => if ask is .Open { ask = .Version },
-            _ => if !(ask is .Unknown { .. }) { ask = .Unknown { arg: a.clone() } },
+    let lang: Option<Lang> = .None
+    let help = false
+    let i = 0u64
+    while i < args.len() {
+        let a = args[i].clone()
+        let value: Option<str> = if a == "--lang" {
+            i += 1
+            .Some(if i < args.len() { args[i].clone() } else { "" })
+        } else if a.starts_with("--lang=") {
+            .Some(a[7..a.len()].clone())
+        } else { .None }
+        if value is .Some(v) {
+            if v == "ja" { lang = .Some(.Ja) } else if v == "en" { lang = .Some(.En) } else if ask is .Open { ask = .BadLang }
+        } else if a == "-h" || a == "--help" {
+            help = true
+        } else if a == "-V" || a == "--version" {
+            if ask is .Open { ask = .Version }
+        } else if !(ask is .Unknown { .. }) {
+            ask = .Unknown { arg: a }
         }
+        i += 1
     }
-    ask
+    Args { ask: if help { .Help } else { ask }, lang }
 }
 
 /// 引数で頼まれたことを済ませ、終了コードを返す。カレンダーを開くときは `None`。
-fn answer(ask: Ask) -> Option<u8> needs { std.sys.Stdio } fails { std.sys.IoError } {
+fn answer(ask: Ask, lang: Lang) -> Option<u8> needs { std.sys.Stdio } fails { std.sys.IoError } {
     match ask {
-        .Help => { std.sys.Stdio.write_out(HELP)?; return .Some(0) }
+        .Help => { std.sys.Stdio.write_out(help(lang))?; return .Some(0) }
         .Version => { std.sys.Stdio.write_out("koyomi ${VERSION}\n")?; return .Some(0) }
-        .Unknown { arg } => {
-            std.sys.Stdio.eprintln("koyomi: 「${arg}」という指定はありません。使い方は koyomi --help で見られます。")
-            return .Some(2)
-        }
+        .BadLang => { std.sys.Stdio.eprintln(bad_lang(lang)); return .Some(2) }
+        .Unknown { arg } => { std.sys.Stdio.eprintln(unknown_option(lang, arg)); return .Some(2) }
         .Open => {}
     }
     if std.sys.Stdio.is_tty(0) && std.sys.Stdio.is_tty(1) { return .None }
-    std.sys.Stdio.eprintln("koyomi: 画面を描けません。パイプやファイルにつながず、ターミナルで直接起動してください。")
+    std.sys.Stdio.eprintln(no_terminal(lang))
     .Some(2)
 }
 
 pub fn main() -> u8 fails { std.sys.IoError } {
-    provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
-        if answer(parse(std.os.args()))? is .Some(code) { return code }
+    provide { std.sys.Host, WinLang, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        let args = parse(std.os.args())
+        let lang = args.lang ?? detect_lang()
+        if answer(args.ask, lang)? is .Some(code) { return code }
         let today = std.time.local(std.sys.Clock.wall())?.date
         let config = tui.RunConfig { title: "koyomi", init_cap: 1024 }
         let caps = terminal.caps_from_env()
@@ -323,7 +319,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         defer terminal.WakeChannel.close(move wake)
         let inbox = std.sync.Channel.new<Msg>(16)
         defer std.sync.Channel.release(inbox)
-        let state = start(today)
+        let state = start(today, lang)
         let status = tui.run(
             mut rt, mut state, config, wake, inbox,
             { mut s, mut v => draw(s, mut v) },
@@ -335,7 +331,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
 }
 
 test "wide screens show all months, small ones show one" {
-    let state = start(new_year(2027))
+    let state = start(new_year(2027), .Ja)
     let app = tui.TestApp.new<Msg>(110, 40)
     app.draw { mut v => draw(state, mut v) }
     for m in 1..13u64 { assert app.contains("${m}月 ") }
@@ -351,7 +347,7 @@ test "wide screens show all months, small ones show one" {
 }
 
 test "N moves to the next year and P comes back" {
-    let state = start(new_year(2027))
+    let state = start(new_year(2027), .Ja)
     let app = tui.TestApp.new<Msg>(110, 40)
     on_key(mut state, .Key { code: 'N', mods: 0, kind: terminal.KEY_PRESS })
     app.draw { mut v => draw(state, mut v) }
@@ -362,9 +358,24 @@ test "N moves to the next year and P comes back" {
 }
 
 test "arguments pick what to do" {
-    assert parse([]) is .Open
-    assert parse(["-h"]) is .Help
-    assert parse(["--version"]) is .Version
-    assert parse(["--nope", "--help"]) is .Help
-    assert parse(["--version", "--nope"]) is .Unknown { arg: "--nope" }
+    assert parse([]).ask is .Open
+    assert parse(["-h"]).ask is .Help
+    assert parse(["--version"]).ask is .Version
+    assert parse(["--nope", "--help"]).ask is .Help
+    assert parse(["--version", "--nope"]).ask is .Unknown { arg: "--nope" }
+    assert parse(["--lang", "en"]).lang is .Some(.En)
+    assert parse(["--lang=ja"]).lang is .Some(.Ja)
+    assert parse(["--lang"]).ask is .BadLang
+    assert parse(["--lang", "fr"]).ask is .BadLang
+}
+
+test "English shows months, holidays and keys" {
+    let state = start(new_year(2027), .En)
+    let app = tui.TestApp.new<Msg>(110, 40)
+    app.draw { mut v => draw(state, mut v) }
+    for m in 0..12u64 { assert app.contains(month_en(m)) }
+    assert app.contains("Su Mo Tu We Th Fr Sa")
+    assert app.contains("New Year's Day")
+    assert app.contains("q quit")
+    assert !app.contains("月")
 }

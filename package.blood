@@ -3,7 +3,7 @@ Package {
     version: "1.1.0"
     entry: "koyomi.main"
     toolchain: "0.0.28"
-    ffi: Ffi {}
+    ffi: Ffi { symbols: ["GetUserDefaultUILanguage"] }
     deps: [
         Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true },
         Dep { name: "terminal", source: .Blood, caps: [.Env], allow_ffi: true },
