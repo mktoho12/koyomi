@@ -1,5 +1,12 @@
 # 変更履歴
 
+## v1.2.0（2027-01-01）
+
+- 英語で表示できるようにしました。パソコンの言語に合わせて選び、`koyomi --lang ja` や `koyomi --lang en` でも指定できます。言語の設定がない環境では英語になります。
+- 拡大表示で、長い祝日名を折り返して表示するようにしました。
+
+English: koyomi now speaks English. It follows your system language, or use `koyomi --lang en`.
+
 ## v1.1.0（2027-01-01）
 
 - `koyomi --help` で使い方、`koyomi --version` で版の番号を見られるようにしました。

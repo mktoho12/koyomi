@@ -256,7 +256,7 @@ fn start(today: std.time.Date, lang: Lang) -> State {
 }
 
 /// `package.blood` の version と同じにする。ずれるとリリースのときに失敗する。
-const VERSION: str = "1.1.0"
+const VERSION: str = "1.2.0"
 
 enum Ask { Open, Help, Version, BadLang, Unknown { arg: str } }
 
