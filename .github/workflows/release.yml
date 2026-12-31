@@ -12,7 +12,16 @@ jobs:
   draft:
     runs-on: ubuntu-24.04
     steps:
-      - run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "koyomi $TAG" --notes "インストール方法は https://koyomi.mktoho.dev/ にあります。"
+      - uses: actions/checkout@v7
+      - name: 版の番号がそろっているかを確かめ、変更履歴から説明を作る
+        run: |
+          v="${TAG#v}"
+          grep -qF "version: \"$v\"" package.blood
+          grep -qF "VERSION: str = \"$v\"" main.blood
+          awk -v h="## $TAG（" 'index($0,"## ")==1 {on=index($0,h)==1; next} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          printf '\nインストール方法は https://koyomi.mktoho.dev/ にあります。\n' >> notes.md
+          gh release create "$TAG" --draft --title "koyomi $TAG" --notes-file notes.md
   build:
     needs: draft
     strategy:
@@ -25,7 +34,7 @@ jobs:
     env:
       BLOOD_CPU: generic
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y clang lld musl-dev
       - name: Blood を入れる
@@ -35,7 +44,9 @@ jobs:
       - run: blood test
       - run: blood build koyomi.main --target ${{ matrix.target }} -o out/koyomi
       - name: 起動して、描画と終了を確かめる
-        run: python3 scripts/smoke.py out/koyomi
+        run: |
+          python3 scripts/smoke.py out/koyomi
+          test "$(out/koyomi --version)" = "koyomi ${TAG#v}"
       - name: まとめて、下書きに添付する
         run: |
           cp -r LICENSE licenses out/
@@ -51,7 +62,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Blood を入れる
         run: |
           Invoke-WebRequest https://raw.githubusercontent.com/anomalyco/blood/v0.0.28/tools/install/install.ps1 -OutFile $env:RUNNER_TEMP\install.ps1
@@ -67,6 +78,7 @@ jobs:
           pip install pywinpty
           python scripts/smoke_win.py .\check\koyomi.exe
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((.\check\koyomi.exe --version) -ne "koyomi $($env:TAG.Substring(1))") { exit 1 }
       - name: 下書きに添付する
         run: gh release upload $env:TAG koyomi-windows-x64.zip
   # Blood に Intel Mac 版はないので、Apple シリコンで変換し、Intel の Mac で起動を確かめる
@@ -77,7 +89,7 @@ jobs:
     env:
       BLOOD_CPU: generic
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Blood を入れる
         run: |
           curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
@@ -87,28 +99,38 @@ jobs:
           lipo -archs out/koyomi | grep -x x86_64
           cp -r LICENSE licenses out/
           tar -C out -czf koyomi-macos-x64.tar.gz koyomi LICENSE licenses
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: koyomi-macos-x64, path: koyomi-macos-x64.tar.gz, if-no-files-found: error }
   check-macos-x64:
     needs: build-macos-x64
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { name: koyomi-macos-x64 }
       - run: |
           mkdir check && tar xzf koyomi-macos-x64.tar.gz -C check
           python3 scripts/smoke.py check/koyomi
+          test "$(check/koyomi --version)" = "koyomi ${TAG#v}"
       - run: gh release upload "$TAG" koyomi-macos-x64.tar.gz
   publish:
     needs: [build, build-windows, check-macos-x64]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       GH_REPO: ${{ github.repository }}
     steps:
       - run: |
           gh release download "$TAG"
+          test "$(ls koyomi-* | wc -l)" = 5
           sha256sum koyomi-* | tee SHA256SUMS.txt
+      - name: このコードから作ったことの証明を付ける
+        uses: actions/attest-build-provenance@v4
+        with: { subject-path: "koyomi-*" }
+      - run: |
           gh release upload "$TAG" SHA256SUMS.txt
           gh release edit "$TAG" --draft=false --latest

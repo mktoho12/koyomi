@@ -257,8 +257,62 @@ fn start(today: std.time.Date) -> State {
     State { today, selected: if in_range(today) { today } else { new_year(LAST_YEAR) }, zoom: false }
 }
 
+/// `package.blood` の version と同じにする。ずれるとリリースのときに失敗する。
+const VERSION: str = "1.1.0"
+
+const HELP: str = "koyomi - ターミナルで1年分を見られるカレンダー
+
+使い方:
+  koyomi               今日の日付で開く
+  koyomi -h, --help    この説明を出す
+  koyomi -V, --version 版の番号を出す
+
+キー:
+  ← → ↑ ↓      日を移動
+  n / p        次の月 / 前の月
+  N / P        次の年 / 前の年
+  Enter        1か月の拡大と年表示の切り替え
+  t            今日に戻る
+  q            終了
+
+くわしい使い方: https://koyomi.mktoho.dev/
+不具合の報告:   https://github.com/mktoho12/koyomi/issues
+"
+
+enum Ask { Open, Help, Version, Unknown { arg: str } }
+
+/// 引数を読む。`--help` は、ほかに何が付いていても優先する。
+fn parse(args: [str]) -> Ask {
+    let ask: Ask = .Open
+    for a in args {
+        match a {
+            "-h" | "--help" => return .Help,
+            "-V" | "--version" => if ask is .Open { ask = .Version },
+            _ => if !(ask is .Unknown { .. }) { ask = .Unknown { arg: a.clone() } },
+        }
+    }
+    ask
+}
+
+/// 引数で頼まれたことを済ませ、終了コードを返す。カレンダーを開くときは `None`。
+fn answer(ask: Ask) -> Option<u8> needs { std.sys.Stdio } fails { std.sys.IoError } {
+    match ask {
+        .Help => { std.sys.Stdio.write_out(HELP)?; return .Some(0) }
+        .Version => { std.sys.Stdio.write_out("koyomi ${VERSION}\n")?; return .Some(0) }
+        .Unknown { arg } => {
+            std.sys.Stdio.eprintln("koyomi: 「${arg}」という指定はありません。使い方は koyomi --help で見られます。")
+            return .Some(2)
+        }
+        .Open => {}
+    }
+    if std.sys.Stdio.is_tty(0) && std.sys.Stdio.is_tty(1) { return .None }
+    std.sys.Stdio.eprintln("koyomi: 画面を描けません。パイプやファイルにつながず、ターミナルで直接起動してください。")
+    .Some(2)
+}
+
 pub fn main() -> u8 fails { std.sys.IoError } {
     provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        if answer(parse(std.os.args()))? is .Some(code) { return code }
         let today = std.time.local(std.sys.Clock.wall())?.date
         let config = tui.RunConfig { title: "koyomi", init_cap: 1024 }
         let caps = terminal.caps_from_env()
@@ -305,4 +359,12 @@ test "N moves to the next year and P comes back" {
     assert app.contains("戊申")
     on_key(mut state, .Key { code: 'P', mods: 0, kind: terminal.KEY_PRESS })
     assert state.selected == new_year(2027)
+}
+
+test "arguments pick what to do" {
+    assert parse([]) is .Open
+    assert parse(["-h"]) is .Help
+    assert parse(["--version"]) is .Version
+    assert parse(["--nope", "--help"]) is .Help
+    assert parse(["--version", "--nope"]) is .Unknown { arg: "--nope" }
 }

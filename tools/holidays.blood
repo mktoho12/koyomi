@@ -1,0 +1,13 @@
+/// 祝日を「日付,名前」の形で全部書き出す。`scripts/check_holidays.py` が内閣府のデータと比べるのに使う。
+namespace koyomi.tools.holidays
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let d = koyomi.new_year(koyomi.FIRST_YEAR)
+    let out = ""
+    while d.year <= koyomi.LAST_YEAR {
+        let h = koyomi.holiday(d)
+        if !h.is_empty() { out.push("${std.time.format_date(d)},${h}\n") }
+        d = std.time.add_days(d, 1)
+    }
+    std.sys.Stdio.write_out(out)?
+}

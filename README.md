@@ -41,13 +41,24 @@ blood run
 dates.blood   日付と祝日の計算
 main.blood    画面と操作
 docs/         ウェブサイト（GitHub Pages）
-scripts/      実行ファイルの起動テスト
+scripts/      起動テスト、祝日の照合、サイトの HTML 作り
+tools/        祝日の一覧を書き出すプログラム
 licenses/     実行ファイルに含まれるもののライセンス
 ```
 
 `blood test` でテストを実行できます。`v1.0.0` のようなタグを push すると、GitHub Actions が実行ファイルを作って公開します
 
 祝日は、いまの法律の決まりから計算しています（2022〜2099年）。先の年の春分の日と秋分の日は予測です
+
+## 配布ファイルを確かめる
+
+[GitHub CLI](https://cli.github.com/) があれば、ダウンロードしたファイルがこのリポジトリのコードから作られたことを確かめられます（v1.1.0 以降）。
+
+```
+gh attestation verify koyomi-macos-arm64.tar.gz -R mktoho12/koyomi
+```
+
+変更履歴は [CHANGELOG.md](CHANGELOG.md) にあります。
 
 ## ライセンス
 
