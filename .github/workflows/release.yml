@@ -1,0 +1,54 @@
+# v1.0.0 のようなタグを push すると、実行ファイルを作って GitHub Releases に出す
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ github.ref_name }}
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "koyomi $TAG" --notes "インストール方法は https://koyomi.mktoho.dev/ にあります。"
+  build:
+    needs: draft
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: linux-x64, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, name: linux-arm64, target: aarch64-unknown-linux-musl }
+          - { os: macos-15, name: macos-arm64, target: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      BLOOD_CPU: generic
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang lld musl-dev
+      - name: Blood を入れる
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood test
+      - run: blood build koyomi.main --target ${{ matrix.target }} -o out/koyomi
+      - name: 起動して、描画と終了を確かめる
+        run: python3 scripts/smoke.py out/koyomi
+      - name: まとめて、下書きに添付する
+        run: |
+          cp -r LICENSE licenses out/
+          tar -C out -czf "koyomi-${{ matrix.name }}.tar.gz" koyomi LICENSE licenses
+          gh release upload "$TAG" "koyomi-${{ matrix.name }}.tar.gz"
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh release download "$TAG"
+          sha256sum koyomi-*.tar.gz | tee SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt
+          gh release edit "$TAG" --draft=false --latest

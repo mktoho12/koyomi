@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blood でカレンダーを作る | koyomi</title>
-<meta name="description" content="ターミナル用カレンダー koyomi の作り方。日付の計算、画面、操作、テストを実際のコードで説明する">
+<meta name="description" content="ターミナル用カレンダー koyomi の作り方。日付の計算、画面、操作、テストを、実際のコードを見ながら説明します">
 <link rel="canonical" href="https://koyomi.mktoho.dev/making/">
 <meta property="og:title" content="Blood でカレンダーを作る | koyomi">
-<meta property="og:description" content="ターミナル用カレンダー koyomi の作り方。日付の計算、画面、操作、テストを実際のコードで説明する">
+<meta property="og:description" content="ターミナル用カレンダー koyomi の作り方。日付の計算、画面、操作、テストを、実際のコードを見ながら説明します">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://koyomi.mktoho.dev/making/">
 <meta property="og:image" content="https://koyomi.mktoho.dev/og.png">
@@ -23,19 +23,19 @@
 <header class="top"><a class="name" href="../">koyomi</a><nav><a href="../#install">インストール</a><a href="../#usage">使い方</a><a href="../making/">作り方</a><a href="https://github.com/mktoho12/koyomi">GitHub</a></nav></header>
 <main>
 <div class="lead"><h1>Blood でカレンダーを作る</h1>
-<p>koyomi の作りを、実際のコードで順に説明する。Blood は 0.0.28。互換性の保証がないごく初期の版なので、新しい版では書き方が変わっているかもしれない。</p></div>
+<p>koyomi の作りを、実際のコードを見ながら順に説明します。使った Blood は 0.0.28 です。互換性の保証がないごく初期の版なので、新しい版では書き方が変わっているかもしれません。</p></div>
 
 <section><h2>全体の形</h2><div>
-<p>ファイルは2つに分けた。<code>dates.blood</code> は日付と祝日の計算だけ、<code>main.blood</code> は画面と操作を受け持つ。</p>
-<p>画面には Blood 公式の <code>tui</code> を使う。覚えるのは3つの関数。</p>
-<ul><li><code>draw</code>: 今の状態から、画面全体を描く</li><li><code>on_key</code>: キーが押されたら、状態を変える</li><li><code>update</code>: クリックなどの知らせを受けて、状態を変える</li></ul>
-<p>「前の画面のどこを書き換えるか」は考えなくてよい。毎回すべてを描き、差分は <code>tui</code> が出す。</p>
+<p>ファイルは2つに分けました。<code>dates.blood</code> が日付と祝日の計算、<code>main.blood</code> が画面と操作を受け持ちます。</p>
+<p>画面には、Blood 公式の <code>tui</code> を使います。中心になるのは、次の3つの関数です。</p>
+<ul><li><code>draw</code>: 今の状態から、画面全体を描きます</li><li><code>on_key</code>: キーが押されたら、状態を変えます</li><li><code>update</code>: クリックなどの知らせを受けて、状態を変えます</li></ul>
+<p>「前の画面のどこを書き換えるか」は、考えなくて大丈夫です。毎回すべてを描けば、変わったところは <code>tui</code> が見つけてくれます。</p>
 </div></section>
 
 <section><h2>準備</h2><div>
 <pre><code>blood new koyomi
 cd koyomi</code></pre>
-<p><code>package.blood</code> に、使うライブラリを書く。</p>
+<p><code>package.blood</code> に、使うライブラリを書きます。</p>
 <pre><code>Package {
     name: "koyomi"
     version: "1.0.0"
@@ -48,20 +48,20 @@ cd koyomi</code></pre>
         Dep { name: "ui.tokens", source: .Blood, caps: [] },
     ]
 }</code></pre>
-<p>書いたら取り込む。</p>
+<p>書いたら、次のコマンドで取り込みます。</p>
 <pre><code>blood pkg lock</code></pre>
-<p><code>caps</code> は、ライブラリに許す機能の一覧。<code>.Env</code> は環境変数で、ファイルや通信は許していない。</p>
+<p><code>caps</code> は、ライブラリに許す機能の一覧です。<code>.Env</code> は環境変数のことで、ファイルや通信は許していません。</p>
 </div></section>
 
 <section><h2>日付を計算する</h2><div>
-<p>曜日や月の日数は、標準ライブラリの <code>std.time</code> が計算する。自分で書いたのは、祝日の決まり。</p>
-<p>「元日は1月1日」「成人の日は1月の第2月曜」のような決まりは、そのまま条件に書ける。難しいのは次の3つ。</p>
-<ul><li>春分の日と秋分の日は、太陽の動きで決まる。近似式で求める。</li><li>祝日が日曜に重なると、そのあと最初の「祝日でない日」が振替休日になる。</li><li>前後を祝日に挟まれた日は、国民の休日になる。</li></ul>
+<p>曜日や月の日数は、標準ライブラリの <code>std.time</code> が計算してくれます。自分で書いたのは、祝日の決まりです。</p>
+<p>「元日は1月1日」「成人の日は1月の第2月曜」のような決まりは、そのまま条件に書けます。少し難しいのは、次の3つです。</p>
+<ul><li>春分の日と秋分の日は、太陽の動きで決まるので、近似式で求めます。</li><li>祝日が日曜に重なると、そのあと最初の「祝日でない日」が振替休日になります。</li><li>前後を祝日に挟まれた日は、国民の休日になります。</li></ul>
 <pre><code>fn equinox(year: i32, base: i64) -&gt; u64 {
     let n = year.to_i64() - 1980
     ((base + 242194 * n) / 1000000 - n / 4).to_u64()
 }</code></pre>
-<p>あとの2つは、1日ずつ前にさかのぼって調べる。</p>
+<p>あとの2つは、前後の日を調べて判断します。</p>
 <pre><code>pub fn holiday(d: std.time.Date) -&gt; str {
     let name = named_holiday(d)
     if !name.is_empty() { return name }
@@ -76,11 +76,11 @@ cd koyomi</code></pre>
     if is_named(before) &amp;&amp; is_named(std.time.add_days(d, 1)) { return "国民の休日" }
     ""
 }</code></pre>
-<p>結果は、内閣府の CSV（2022〜2027年の108件）と、Python の <code>holidays</code> ライブラリ（2022〜2099年の1,395件）と照合して、日付がすべて一致した。</p>
+<p>結果は、内閣府の CSV（2022〜2027年の108件）と、Python の <code>holidays</code> ライブラリ（2022〜2099年の1,395件）と照合して、日付がすべて一致しました。</p>
 </div></section>
 
 <section><h2>画面を描く</h2><div>
-<p><code>v.row</code> で横に、<code>v.col</code> で縦に並べる。1週間は <code>v.rich</code> の1行で、日ごとに色を変える。<code>lead</code> は、1日より前の空きマスの数。</p>
+<p><code>v.row</code> で横に、<code>v.col</code> で縦に並べます。1週間は <code>v.rich</code> の1行で、日ごとに色を変えています。<code>lead</code> は、1日より前にある空きマスの数です。</p>
 <pre><code>v.rich { mut v =&gt;
     for w in 0..7u64 {
         let cell = week * 7 + w
@@ -93,28 +93,28 @@ cd koyomi</code></pre>
         if w &lt; 6 { v.span(" ") }
     }
 }</code></pre>
-<p>色は、選んだ日、今日、それ以外の順に決める。</p>
+<p>色は、選んだ日、今日、それ以外の順に決めます。</p>
 <pre><code>fn day_style(s: State, d: std.time.Date) -&gt; tui.Style {
     if d == s.selected { return .{ foreground: rgb(BG), background: rgb(GOLD), bold: true } }
     if d == s.today { return .{ foreground: rgb(GOLD), bold: true, underline: true } }
     .{ foreground: rgb(day_color(d)), bold: !holiday(d).is_empty() }
 }</code></pre>
-<p>画面の大きさは <code>v.width()</code> と <code>v.height()</code> でわかる。12か月が入らなければ、1か月だけを描く。</p>
+<p>画面の大きさは <code>v.width()</code> と <code>v.height()</code> でわかります。12か月が入らなければ、1か月だけを描きます。</p>
 </div></section>
 
 <section><h2>操作を受け取る</h2><div>
-<p>月の枠には <code>v.on_click(.PickMonth(index))</code> を付けた。クリックすると <code>update</code> に届く。</p>
+<p>月の枠には <code>v.on_click(.PickMonth(index))</code> を付けました。クリックすると、<code>update</code> に知らせが届きます。</p>
 <pre><code>fn update(mut s: State, msg: Msg) -&gt; tui.Action {
     match msg {
         .PickMonth(index) =&gt; { s.selected = month_start(s.selected.year, index) }
     }
     .Redraw
 }</code></pre>
-<p><code>.Redraw</code> を返すと描き直す。<code>.Quit</code> を返すと終了する。</p>
+<p><code>.Redraw</code> を返すと画面を描き直し、<code>.Quit</code> を返すと終了します。</p>
 </div></section>
 
 <section><h2>テストする</h2><div>
-<p>日付の計算は、答えがわかっているものを確かめる。</p>
+<p>日付の計算は、答えがわかっている年で確かめます。</p>
 <pre><code>test "2027 matches the official holiday list" {
     let year = new_year(2027)
     let count = 0u64
@@ -126,28 +126,45 @@ cd koyomi</code></pre>
     assert holiday(std.time.Date { year: 2027, month: 3, day: 22 }) == "振替休日"
     assert zodiac(2027) == "丁未（ひのとひつじ）"
 }</code></pre>
-<p>「どう動かしても、使える年の外に出ない」は、日付と移動量をランダムに作って確かめる。</p>
+<p>「どう動かしても、使える年の外に出ない」は、日付と移動量をランダムに作って確かめます。</p>
 <pre><code>test "moving never leaves the supported years" (seed: u64, mut random: std.Tape) {
     let start = std.time.add_days(new_year(FIRST_YEAR), random.pick(28000).to_i64())
     let step = random.pick(80000).to_i64() - 40000
     assert in_range(move_days(start, step))
     assert in_range(move_months(start, step / 30))
 }</code></pre>
-<p>画面も、<code>tui.TestApp</code> に描けばターミナルなしでテストできる。110×40 なら12か月、80×24 なら1か月が出ることを見ている。キーを押したときの動きも同じように確かめられる。</p>
+<p>画面も、<code>tui.TestApp</code> に描けばターミナルなしでテストできます。110×40 なら12か月、80×24 なら1か月が出ることを確かめています。キーを押したときの動きも同じように確かめられます。</p>
 <pre><code>blood test</code></pre>
+</div></section>
+
+<section id="build"><h2>自分で作る</h2><div>
+<p>コードを変えて試したいときは、手元で作れます。clang（16以上）と Blood が必要です。Ubuntu や Debian では、次のようにします。</p>
+<pre><code>sudo apt install clang lld
+curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
+export PATH="$HOME/.blood/bin:$PATH"
+
+git clone https://github.com/mktoho12/koyomi
+cd koyomi
+blood run</code></pre>
+<p>1つの実行ファイルにするには、次のコマンドを使います。</p>
+<pre><code>blood build koyomi.main -o my-koyomi</code></pre>
+<p>Blood を消すときは、次のコマンドを使います。</p>
+<pre><code>chmod -R u+w ~/.blood
+rm -rf ~/.blood ~/.cache/blood</code></pre>
+<p>配布している実行ファイルは、GitHub Actions で作っています。Linux 用は、必要なものをすべて中に入れる「静的リンク」にしたので、Linux の種類を選びません。</p>
 </div></section>
 
 <section><h2>つまずいたところ</h2><div>
 <ul>
-<li><code>let mut</code> はなくなっていた。<code>let</code> だけで書き換えられる。</li>
-<li><code>tui</code> の説明書の例は <code>tui</code> だけを依存に書いているが、<code>terminal</code> と <code>ui.tokens</code> を直接使うなら、それも書く必要があった。</li>
-<li>月と日は専用の型で、そのままでは文字に埋め込めない。<code>d.month.to_u64()</code> のように数へ直す。</li>
+<li><code>let mut</code> はなくなっていました。<code>let</code> だけで、あとから値を変えられます。</li>
+<li><code>tui</code> の説明書の例は <code>tui</code> だけを依存に書いていますが、<code>terminal</code> と <code>ui.tokens</code> を直接使うなら、それも書く必要がありました。</li>
+<li>月と日は専用の型で、そのままでは文字に埋め込めません。<code>d.month.to_u64()</code> のように、数に直してから使います。</li>
 </ul>
-<p>どれも <code>blood check</code> が、場所と理由を示して止めてくれた。</p>
+<p>どれも <code>blood check</code> が、場所と理由を示して教えてくれました。</p>
 <p><a href="https://github.com/mktoho12/koyomi">全部のコード（GitHub）</a></p>
 </div></section>
 </main>
-<footer>作った人: <a href="https://mktoho.dev/">mktoho</a>。コードとこのページは Claude Code が書いた。祝日の出典は<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html">内閣府「国民の祝日」について</a>。</footer>
+<footer>作った人: <a href="https://mktoho.dev/">mktoho</a>。コードとこのページは Claude Code が書きました。祝日は<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html">内閣府のページ</a>で確かめています。</footer>
 </div>
 </body>
 </html>
