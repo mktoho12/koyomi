@@ -1,0 +1,282 @@
+/// ターミナルで開くカレンダー。画面と操作を受け持つ。
+namespace koyomi
+
+enum Msg { PickMonth { index: u64 } }
+
+@derive(Copy)
+struct State { today: std.time.Date, selected: std.time.Date, zoom: bool }
+
+const BG: u32 = 0x0f1219
+const PANEL: u32 = 0x171b26
+const LINE: u32 = 0x2d3446
+const INK: u32 = 0xd5dae6
+const MUTED: u32 = 0x6f7a92
+const RED: u32 = 0xff6b6b
+const BLUE: u32 = 0x6cb6ff
+const GOLD: u32 = 0xf4c95d
+
+fn rgb(c: u32) -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(c) }
+
+/// 月ごとの季節の色。
+fn month_color(index: u64) -> u32 {
+    match index {
+        0 => 0xf25f5c, 1 => 0xf49ac1, 2 => 0xffb3c6, 3 => 0xf7a8d8, 4 => 0x8fd694, 5 => 0x9d8df1,
+        6 => 0x4cc9f0, 7 => 0xffd166, 8 => 0xf4a259, 9 => 0xe07a3f, 10 => 0xd1603d, _ => 0x9ad1f5,
+    }
+}
+
+fn day_color(d: std.time.Date) -> u32 {
+    let w = weekday_index(d)
+    if w == 0 || !holiday(d).is_empty() { RED } else if w == 6 { BLUE } else { INK }
+}
+
+fn day_style(s: State, d: std.time.Date) -> tui.Style {
+    if d == s.selected { return .{ foreground: rgb(BG), background: rgb(GOLD), bold: true } }
+    if d == s.today { return .{ foreground: rgb(GOLD), bold: true, underline: true } }
+    .{ foreground: rgb(day_color(d)), bold: !holiday(d).is_empty() }
+}
+
+fn pad2(n: u64) -> str { if n < 10 { " ${n}" } else { "${n}" } }
+
+fn date_label(d: std.time.Date) -> str { "${d.month.to_u64()}月${d.day.to_u64()}日" }
+
+/// `size - margin` を `lo` 以上 `hi` 以下に収める。
+fn fit(size: u64, margin: u64, lo: u64, hi: u64) -> u16 {
+    if size < lo + margin { return lo.to_u16() }
+    if size - margin > hi { hi.to_u16() } else { (size - margin).to_u16() }
+}
+
+fn month_index(d: std.time.Date) -> u64 { d.month.to_u64() - 1 }
+
+/// 年表示の 1 か月分。
+fn draw_month(s: State, index: u64, framed: bool, mut v: tui.View<Msg>) {
+    let first = month_start(s.selected.year, index)
+    let active = month_index(s.selected) == index
+    let tint = rgb(month_color(index))
+    let frame = tui.Box {
+        background: rgb(if framed { PANEL } else { BG }),
+        border: if framed { .Rounded } else { .None },
+        border_color: if active { tint } else { rgb(LINE) },
+        padding: .x(1),
+    }
+    v.col_keyed("m${index}", frame) { mut v =>
+        v.on_click(.PickMonth(index))
+        v.rich { mut v =>
+            v.span(if active { "▌" } else { " " }, .{ foreground: tint })
+            v.span("${index + 1}月 ", .{ foreground: tint, bold: true })
+            v.span(month_poem(index), .{ foreground: rgb(MUTED) })
+        }
+        v.rich { mut v =>
+            for w in 0..7u64 {
+                let c = if w == 0 { RED } else if w == 6 { BLUE } else { MUTED }
+                v.span(weekday_name(w), .{ foreground: rgb(c), dim: true })
+                if w < 6 { v.span(" ") }
+            }
+        }
+        let lead = weekday_index(first)
+        let days = std.time.days_in_month(first.year, first.month).to_u64()
+        for week in 0..6u64 {
+            v.rich { mut v =>
+                for w in 0..7u64 {
+                    let cell = week * 7 + w
+                    if cell >= lead && cell < lead + days {
+                        let d = std.time.add_days(first, (cell - lead).to_i64())
+                        v.span(pad2(cell - lead + 1), day_style(s, d))
+                    } else {
+                        v.span("  ")
+                    }
+                    if w < 6 { v.span(" ") }
+                }
+            }
+        }
+    }
+}
+
+/// 1 か月を大きく表示する。
+fn draw_zoom(s: State, width: u64, height: u64, mut v: tui.View<Msg>) {
+    let index = month_index(s.selected)
+    let first = month_start(s.selected.year, index)
+    let tint = rgb(month_color(index))
+    let cell_w = fit(width / 7, 1, 6, 16)
+    let cell_h = fit(height / 6, 2, 1, 4)
+    v.col(tui.Box { background: rgb(PANEL), border: .Rounded, border_color: tint, padding: .x(1) }) { mut v =>
+        v.rich { mut v =>
+            v.span("${index + 1}月 ", .{ foreground: tint, bold: true })
+            v.span(month_poem(index), .{ foreground: rgb(MUTED) })
+        }
+        v.row { mut v =>
+            for w in 0..7u64 {
+                let c = if w == 0 { RED } else if w == 6 { BLUE } else { MUTED }
+                v.text(weekday_name(w), .{ foreground: rgb(c), width: .Fixed(cell_w) })
+            }
+        }
+        let lead = weekday_index(first)
+        let days = std.time.days_in_month(first.year, first.month).to_u64()
+        for week in 0..6u64 {
+            v.row(tui.Box { height: .Fixed(cell_h) }) { mut v =>
+                for w in 0..7u64 {
+                    let cell = week * 7 + w
+                    v.col(tui.Box { width: .Fixed(cell_w), height: .Fixed(cell_h), clip: true }) { mut v =>
+                        if cell >= lead && cell < lead + days {
+                            let d = std.time.add_days(first, (cell - lead).to_i64())
+                            v.rich { mut v => v.span(pad2(cell - lead + 1), day_style(s, d)) }
+                            if cell_h > 1 {
+                                v.text(holiday(d), .{ foreground: rgb(RED), width: .Fixed(cell_w - 1) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 数字 1 文字を、横 3 文字・縦 3 行のブロックで描いたときの `row` 行目。
+fn digit_row(n: u64, row: u64) -> str {
+    let (a, b, c) = match n {
+        0 => ("█▀█", "█ █", "▀▀▀"), 1 => ("▀█ ", " █ ", "▀▀▀"), 2 => ("▀▀█", "█▀▀", "▀▀▀"),
+        3 => ("▀▀█", " ▀█", "▀▀▀"), 4 => ("█ █", "▀▀█", "  ▀"), 5 => ("█▀▀", "▀▀█", "▀▀▀"),
+        6 => ("█▀▀", "█▀█", "▀▀▀"), 7 => ("▀▀█", "  █", "  ▀"), 8 => ("█▀█", "█▀█", "▀▀▀"),
+        _ => ("█▀█", "▀▀█", "▀▀▀"),
+    }
+    if row == 0 { a } else if row == 1 { b } else { c }
+}
+
+fn draw_header(s: State, mut v: tui.View<Msg>) {
+    let year = s.selected.year
+    let y = year.to_u64()
+    v.row(tui.Box { gap: 3 }) { mut v =>
+        v.col { mut v =>
+            for row in 0..3u64 {
+                let line = "${digit_row(y / 1000, row)} ${digit_row(y / 100 % 10, row)} ${digit_row(y / 10 % 10, row)} ${digit_row(y % 10, row)}"
+                let c = if row == 0 { 0xff8a5cu32 } else if row == 1 { 0xf9aa5a } else { GOLD }
+                v.text(line, .{ foreground: rgb(c), bold: true })
+            }
+        }
+        v.col { mut v =>
+            v.text("令和${y - 2018}年  ${zodiac(year)}", .{ foreground: rgb(INK), bold: true })
+            if s.today.year == year {
+                let n = days_between(new_year(year), s.today)
+                let rest = days_between(s.today, new_year(year + 1)) - 1
+                let greeting = if n < 7 { "あけましておめでとうございます" } else { "きょうは ${date_label(s.today)}" }
+                v.text(greeting, .{ foreground: rgb(GOLD) })
+                v.text("今年の ${n + 1} 日目 / 残り ${rest} 日", .{ foreground: rgb(MUTED) })
+            } else {
+                v.text("きょうは ${s.today.year}年${date_label(s.today)}", .{ foreground: rgb(MUTED) })
+            }
+        }
+    }
+}
+
+fn draw_footer(s: State, mut v: tui.View<Msg>) {
+    let d = s.selected
+    let name = holiday(d)
+    let diff = days_between(s.today, d)
+    v.rich { mut v =>
+        v.span(" ${date_label(d)}（${weekday_name(weekday_index(d))}） ", .{ foreground: rgb(BG), background: rgb(GOLD), bold: true })
+        if !name.is_empty() { v.span("  ${name}", .{ foreground: rgb(RED), bold: true }) }
+        if is_forecast(d, s.today) { v.span("（予測）", .{ foreground: rgb(MUTED) }) }
+        let away = if diff == 0 { "  今日" } else if diff > 0 { "  あと ${diff} 日" } else { "  ${0 - diff} 日前" }
+        v.span(away, .{ foreground: rgb(INK) })
+    }
+    v.text("←→↑↓ 日  n/p 月  N/P 年  Enter 拡大/年  t 今日  q 終了", .{ foreground: rgb(MUTED) })
+}
+
+fn draw(s: State, mut v: tui.View<Msg>) {
+    let width = v.width().to_u64()
+    let height = v.height().to_u64()
+    // 4 列 x 3 段。枠付きは 1 か月が 24 x 10、枠なしは 22 x 8。
+    let framed = width >= 101 && height >= 36
+    let fits = framed || (width >= 95 && height >= 30)
+    v.col(tui.Box { width: .Fill, height: .Fill, background: rgb(BG), align: .Center, justify: .Center }) { mut v =>
+        v.col { mut v =>
+            draw_header(s, mut v)
+            if s.zoom || !fits {
+                draw_zoom(s, width, height, mut v)
+            } else {
+                for r in 0..3u64 {
+                    v.row(tui.Box { gap: 1 }) { mut v =>
+                        for c in 0..4u64 { draw_month(s, r * 4 + c, framed, mut v) }
+                    }
+                }
+            }
+            draw_footer(s, mut v)
+        }
+    }
+}
+
+fn update(mut s: State, msg: Msg) -> tui.Action {
+    match msg {
+        .PickMonth(index) => { s.selected = month_start(s.selected.year, index) }
+    }
+    .Redraw
+}
+
+fn pressed(ev: terminal.Event, code: u32) -> bool { tui.matches_chord(tui.chord(code, 0), ev) }
+
+fn on_key(mut s: State, ev: terminal.Event) -> tui.Action {
+    if pressed(ev, 'q') || pressed(ev, terminal.KEY_ESCAPE) { return .Quit }
+    if pressed(ev, terminal.KEY_LEFT) || pressed(ev, 'h') { s.selected = move_days(s.selected, -1) }
+    else if pressed(ev, terminal.KEY_RIGHT) || pressed(ev, 'l') { s.selected = move_days(s.selected, 1) }
+    else if pressed(ev, terminal.KEY_UP) || pressed(ev, 'k') { s.selected = move_days(s.selected, -7) }
+    else if pressed(ev, terminal.KEY_DOWN) || pressed(ev, 'j') { s.selected = move_days(s.selected, 7) }
+    else if pressed(ev, 'n') || pressed(ev, terminal.KEY_PAGE_DOWN) { s.selected = move_months(s.selected, 1) }
+    else if pressed(ev, 'p') || pressed(ev, terminal.KEY_PAGE_UP) { s.selected = move_months(s.selected, -1) }
+    else if pressed(ev, 'N') { s.selected = move_months(s.selected, 12) }
+    else if pressed(ev, 'P') { s.selected = move_months(s.selected, -12) }
+    else if pressed(ev, 't') { if in_range(s.today) { s.selected = s.today } }
+    else if pressed(ev, terminal.KEY_ENTER) || pressed(ev, ' ') { s.zoom = !s.zoom }
+    else { return .None }
+    .Redraw
+}
+
+fn start(today: std.time.Date) -> State {
+    State { today, selected: if in_range(today) { today } else { new_year(LAST_YEAR) }, zoom: false }
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        let today = std.time.local(std.sys.Clock.wall())?.date
+        let config = tui.RunConfig { title: "koyomi", init_cap: 1024 }
+        let rt = tui.Runtime.new<Msg>(80, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
+        let wake = terminal.WakeChannel.open()
+        defer terminal.WakeChannel.close(move wake)
+        let inbox = std.sync.Channel.new<Msg>(16)
+        defer std.sync.Channel.release(inbox)
+        let state = start(today)
+        let status = tui.run(
+            mut rt, mut state, config, wake, inbox,
+            { mut s, mut v => draw(s, mut v) },
+            { mut s, move msg => update(mut s, msg) },
+            { mut s, ev, _ => on_key(mut s, ev) },
+        )
+        if status == 0 { 0 } else { 1 }
+    }
+}
+
+test "wide screens show all months, small ones show one" {
+    let state = start(new_year(2027))
+    let app = tui.TestApp.new<Msg>(110, 40)
+    app.draw { mut v => draw(state, mut v) }
+    for m in 1..13u64 { assert app.contains("${m}月 ") }
+    assert app.contains("師走")
+    assert app.contains("元日")
+
+    let small = tui.TestApp.new<Msg>(80, 24)
+    small.draw { mut v => draw(state, mut v) }
+    assert small.contains("睦月")
+    assert !small.contains("師走")
+    assert small.contains("成人の日")
+    assert small.contains("q 終了")
+}
+
+test "N moves to the next year and P comes back" {
+    let state = start(new_year(2027))
+    let app = tui.TestApp.new<Msg>(110, 40)
+    on_key(mut state, .Key { code: 'N', mods: 0, kind: terminal.KEY_PRESS })
+    app.draw { mut v => draw(state, mut v) }
+    assert app.contains("令和10年")
+    assert app.contains("戊申")
+    on_key(mut state, .Key { code: 'P', mods: 0, kind: terminal.KEY_PRESS })
+    assert state.selected == new_year(2027)
+}

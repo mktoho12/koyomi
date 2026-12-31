@@ -1,0 +1,12 @@
+Package {
+    name: "koyomi"
+    version: "1.0.0"
+    entry: "koyomi.main"
+    toolchain: "0.0.28"
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true },
+        Dep { name: "terminal", source: .Blood, caps: [.Env], allow_ffi: true },
+        Dep { name: "ui.tokens", source: .Blood, caps: [] },
+    ]
+}

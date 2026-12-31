@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>koyomi: ターミナルで開く、1年のカレンダー</title>
+<meta name="description" content="1年を1画面に並べるターミナル用カレンダー。Blood で書いた小さなプログラムの、インストール方法と使い方">
+<link rel="canonical" href="https://koyomi.mktoho.dev/">
+<meta property="og:title" content="koyomi: ターミナルで開く、1年のカレンダー">
+<meta property="og:description" content="1年を1画面に並べるターミナル用カレンダー。Blood で書いた小さなプログラムの、インストール方法と使い方">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://koyomi.mktoho.dev/">
+<meta property="og:image" content="https://koyomi.mktoho.dev/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=BIZ+UDGothic:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="name" href="./">koyomi</a><nav><a href="#install">インストール</a><a href="#usage">使い方</a><a href="making/">作り方</a><a href="https://github.com/mktoho12/koyomi">GitHub</a></nav></header>
+<main>
+<div class="lead"><h1>ターミナルで開く、1年のカレンダー</h1>
+<p>1年を1画面に並べ、日曜と祝日を赤で、土曜を青で示す。新しいプログラミング言語 Blood で書いた、小さなプログラム。</p></div>
+<div class="term" id="demo" tabindex="0" role="group" aria-label="カレンダーのブラウザ版。矢印キーで日、n と p で月、N と P で年を移動">
+<div class="hd"><svg viewBox="0 0 15 6" preserveAspectRatio="none" aria-hidden="true"></svg><div></div></div><div class="months"></div><div class="ft" aria-live="polite"></div>
+<div class="keys"><button data-k="ArrowLeft" aria-label="前の日">←</button><button data-k="ArrowRight" aria-label="次の日">→</button><button data-k="p">前の月</button><button data-k="n">次の月</button><button data-k="P">前の年</button><button data-k="N">次の年</button><button data-k="t">今日</button><button data-k="Enter">拡大 / 年</button></div>
+</div>
+<p class="cap">これはブラウザ用に書き直した見本。枠の中をクリックすると、本物と同じキーで動く。</p>
+
+<section id="install"><h2>インストール</h2><div>
+<p>Linux（x86-64）で動作を確かめている。Blood は macOS（Apple シリコン）と Linux（arm64）にも対応しているが、このカレンダーはまだ試していない。</p>
+<h3>1. clang を入れる</h3>
+<p>Blood が実行ファイルを作るときに使う。16 以上が必要。Ubuntu と Debian ではこうする。</p>
+<pre><code>sudo apt install clang lld</code></pre>
+<h3>2. Blood を入れる</h3>
+<p><code>~/.blood</code> に入る。sudo は要らない。</p>
+<pre><code>curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
+export PATH="$HOME/.blood/bin:$PATH"</code></pre>
+<p class="note">fish なら、<code>config.fish</code> に <code>fish_add_path -g $HOME/.blood/bin</code> と書いておくと、次からパスの設定が要らない。</p>
+<h3>3. koyomi を動かす</h3>
+<pre><code>git clone https://github.com/mktoho12/koyomi
+cd koyomi
+blood run</code></pre>
+<h3>どこからでも起動できるようにする</h3>
+<p>1つの実行ファイルにして、パスの通った場所に置く。</p>
+<pre><code>mkdir -p ~/.local/bin
+blood build koyomi.main -o ~/.local/bin/koyomi
+koyomi</code></pre>
+<h3>消す</h3>
+<p>koyomi だけなら、clone したフォルダと <code>~/.local/bin/koyomi</code> を消す。Blood ごと消すときはこうする。</p>
+<pre><code>chmod -R u+w ~/.blood
+rm -rf ~/.blood ~/.cache/blood</code></pre>
+</div></section>
+
+<section id="usage"><h2>使い方</h2><div>
+<table>
+<tr><th><kbd>←</kbd> <kbd>→</kbd></th><td>前の日、次の日（<kbd>h</kbd> <kbd>l</kbd> でも同じ）</td></tr>
+<tr><th><kbd>↑</kbd> <kbd>↓</kbd></th><td>前の週、次の週（<kbd>k</kbd> <kbd>j</kbd> でも同じ）</td></tr>
+<tr><th><kbd>n</kbd> <kbd>p</kbd></th><td>次の月、前の月（<kbd>PageDown</kbd> <kbd>PageUp</kbd> でも同じ）</td></tr>
+<tr><th><kbd>N</kbd> <kbd>P</kbd></th><td>次の年、前の年（大文字。<kbd>Shift</kbd> と一緒に押す）</td></tr>
+<tr><th><kbd>Enter</kbd></th><td>1か月の拡大表示と、年の表示を切り替える（<kbd>Space</kbd> でも同じ）</td></tr>
+<tr><th><kbd>t</kbd></th><td>今日に戻る</td></tr>
+<tr><th><kbd>q</kbd></th><td>終了（<kbd>Esc</kbd> でも同じ）</td></tr>
+<tr><th>クリック</th><td>その月の1日を選ぶ</td></tr>
+</table>
+<h3>12か月が並ばないとき</h3>
+<p>年の表示には、横95文字、縦30行以上の画面が要る。横101文字、縦36行以上あれば枠も付く。それより小さいと、自動で1か月の表示になる。</p>
+<h3>下に出る情報</h3>
+<p>選んだ日の曜日、祝日の名前、今日からの日数が出る。</p>
+<h3>使える年と、祝日の確かさ</h3>
+<p>2022年から2099年まで使える。祝日は、いまの法律の決まりから計算している。</p>
+<p>春分の日と秋分の日は、前の年の2月に正式に決まる。それより先の年では、選ぶと「（予測）」と出る。法律が変わったときは、プログラムを直す必要がある。</p>
+</div></section>
+
+<section><h2>作り方</h2><div>
+<p>日付の計算、画面、キー操作、テストの順に、実際のコードで説明している。</p>
+<p><a href="making/">Blood でカレンダーを作る</a></p>
+</div></section>
+</main>
+<footer>作った人: <a href="https://mktoho.dev/">mktoho</a>。コードとこのページは Claude Code が書いた。祝日の出典は<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html">内閣府「国民の祝日」について</a>。</footer>
+</div>
+<script src="demo.js"></script>
+</body>
+</html>

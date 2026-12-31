@@ -1,0 +1,142 @@
+/// 日付と祝日。画面には関係しない計算だけを置く。
+namespace koyomi
+
+/// 扱う年の範囲。2021 年までは五輪などの特例があり、2100 年からは春分・秋分の式が変わる。
+pub const FIRST_YEAR: i32 = 2022
+pub const LAST_YEAR: i32 = 2099
+
+pub fn new_year(year: i32) -> std.time.Date { std.time.Date { year, month: 1, day: 1 } }
+
+/// 月の初日。`index` は 0 が 1 月。
+pub fn month_start(year: i32, index: u64) -> std.time.Date {
+    std.time.add_months(new_year(year), index.to_i64())
+}
+
+/// `from` から `to` までの日数。
+pub fn days_between(from: std.time.Date, to: std.time.Date) -> i64 {
+    std.time.days_from_civil(to) - std.time.days_from_civil(from)
+}
+
+/// 日曜を 0 とした曜日。
+pub fn weekday_index(d: std.time.Date) -> u64 {
+    match std.time.weekday(d) {
+        .Sun => 0, .Mon => 1, .Tue => 2, .Wed => 3, .Thu => 4, .Fri => 5, .Sat => 6,
+    }
+}
+
+pub fn weekday_name(i: u64) -> str {
+    match i { 0 => "日", 1 => "月", 2 => "火", 3 => "水", 4 => "木", 5 => "金", _ => "土" }
+}
+
+pub fn in_range(d: std.time.Date) -> bool { d.year >= FIRST_YEAR && d.year <= LAST_YEAR }
+
+/// `d` を `days` 日動かす。扱う年の外には出ない。
+pub fn move_days(d: std.time.Date, days: i64) -> std.time.Date {
+    let next = std.time.add_days(d, days)
+    if in_range(next) { next } else { d }
+}
+
+/// `d` を `months` か月動かす。扱う年の外には出ない。
+pub fn move_months(d: std.time.Date, months: i64) -> std.time.Date {
+    let next = std.time.add_months(d, months)
+    if in_range(next) { next } else { d }
+}
+
+/// 春分の日・秋分の日の「日」を求める近似式（1980〜2099 年用）。
+/// `base` は 1980 年の値を 100 万倍したもの。
+fn equinox(year: i32, base: i64) -> u64 {
+    let n = year.to_i64() - 1980
+    ((base + 242194 * n) / 1000000 - n / 4).to_u64()
+}
+
+/// 法律で名前が決まっている祝日。なければ空文字。
+fn named_holiday(d: std.time.Date) -> str {
+    let day = d.day.to_u64()
+    // その月の何回目の月曜か。月曜でなければ 0
+    let monday = if weekday_index(d) == 1 { (day + 6) / 7 } else { 0 }
+    match d.month.to_u64() {
+        1 => if day == 1 { "元日" } else if monday == 2 { "成人の日" } else { "" },
+        2 => if day == 11 { "建国記念の日" } else if day == 23 { "天皇誕生日" } else { "" },
+        3 => if day == equinox(d.year, 20843100) { "春分の日" } else { "" },
+        4 => if day == 29 { "昭和の日" } else { "" },
+        5 => if day == 3 { "憲法記念日" } else if day == 4 { "みどりの日" } else if day == 5 { "こどもの日" } else { "" },
+        7 => if monday == 3 { "海の日" } else { "" },
+        8 => if day == 11 { "山の日" } else { "" },
+        9 => if monday == 3 { "敬老の日" } else if day == equinox(d.year, 23248800) { "秋分の日" } else { "" },
+        10 => if monday == 2 { "スポーツの日" } else { "" },
+        11 => if day == 3 { "文化の日" } else if day == 23 { "勤労感謝の日" } else { "" },
+        _ => "",
+    }
+}
+
+fn is_named(d: std.time.Date) -> bool { !named_holiday(d).is_empty() }
+
+/// 祝日の名前。振替休日と国民の休日も含む。なければ空文字。
+pub fn holiday(d: std.time.Date) -> str {
+    let name = named_holiday(d)
+    if !name.is_empty() { return name }
+    let before = std.time.add_days(d, -1)
+    // 祝日が日曜なら、そのあと最初の「祝日でない日」が休みになる
+    let p = before
+    while is_named(p) {
+        if weekday_index(p) == 0 { return "振替休日" }
+        p = std.time.add_days(p, -1)
+    }
+    // 前後を祝日に挟まれた日も休みになる
+    if is_named(before) && is_named(std.time.add_days(d, 1)) { return "国民の休日" }
+    ""
+}
+
+/// 春分の日と秋分の日は前年の 2 月に正式に決まる。それより先は予測。
+pub fn is_forecast(d: std.time.Date, today: std.time.Date) -> bool {
+    let name = named_holiday(d)
+    if name != "春分の日" && name != "秋分の日" { return false }
+    let decided = if today.month.to_u64() >= 2 { today.year + 1 } else { today.year }
+    d.year > decided
+}
+
+pub fn month_poem(index: u64) -> str {
+    match index {
+        0 => "睦月", 1 => "如月", 2 => "弥生", 3 => "卯月", 4 => "皐月", 5 => "水無月",
+        6 => "文月", 7 => "葉月", 8 => "長月", 9 => "神無月", 10 => "霜月", _ => "師走",
+    }
+}
+
+/// 干支。例: 2027 年は「丁未（ひのとひつじ）」
+pub fn zodiac(year: i32) -> str {
+    let n = (year - 4).to_u64()
+    let (stem, stem_kana) = match n % 10 {
+        0 => ("甲", "きのえ"), 1 => ("乙", "きのと"), 2 => ("丙", "ひのえ"), 3 => ("丁", "ひのと"),
+        4 => ("戊", "つちのえ"), 5 => ("己", "つちのと"), 6 => ("庚", "かのえ"), 7 => ("辛", "かのと"),
+        8 => ("壬", "みずのえ"), _ => ("癸", "みずのと"),
+    }
+    let (branch, branch_kana) = match n % 12 {
+        0 => ("子", "ね"), 1 => ("丑", "うし"), 2 => ("寅", "とら"), 3 => ("卯", "う"),
+        4 => ("辰", "たつ"), 5 => ("巳", "み"), 6 => ("午", "うま"), 7 => ("未", "ひつじ"),
+        8 => ("申", "さる"), 9 => ("酉", "とり"), 10 => ("戌", "いぬ"), _ => ("亥", "い"),
+    }
+    "${stem}${branch}（${stem_kana}${branch_kana}）"
+}
+
+test "2027 matches the official holiday list" {
+    let year = new_year(2027)
+    let count = 0u64
+    for i in 0..365i64 {
+        if !holiday(std.time.add_days(year, i)).is_empty() { count += 1 }
+    }
+    assert count == 17
+    assert weekday_index(year) == 5
+    assert holiday(std.time.Date { year: 2027, month: 3, day: 22 }) == "振替休日"
+    assert zodiac(2027) == "丁未（ひのとひつじ）"
+}
+
+test "a day between two holidays is a holiday" {
+    assert holiday(std.time.Date { year: 2026, month: 9, day: 22 }) == "国民の休日"
+}
+
+test "moving never leaves the supported years" (seed: u64, mut random: std.Tape) {
+    let start = std.time.add_days(new_year(FIRST_YEAR), random.pick(28000).to_i64())
+    let step = random.pick(80000).to_i64() - 40000
+    assert in_range(move_days(start, step))
+    assert in_range(move_months(start, step / 30))
+}
