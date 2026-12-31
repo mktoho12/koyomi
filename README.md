@@ -8,7 +8,7 @@
 
 ## 使う
 
-[インストール方法](https://koyomi.mktoho.dev/#install)にあるコマンドを1つ実行すれば使えます。Mac（Apple シリコン）と Linux（x86-64、arm64）用があります
+[インストール方法](https://koyomi.mktoho.dev/#install)にあるコマンドを1つ実行すれば使えます。Mac（Apple シリコン）、Windows（x86-64）、Linux（x86-64、arm64）用があります
 
 ## 自分で作る
 

@@ -35,19 +35,29 @@
 <h3>Mac（Apple シリコン、macOS 15 以降）</h3>
 <pre><code>mkdir -p ~/.local/bin
 curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-macos-arm64.tar.gz | tar xz -C ~/.local/bin koyomi</code></pre>
+<h3>Windows（10 / 11）</h3>
+<p>PowerShell に貼り付けます。最後の行で起動します。</p>
+<pre><code>$d = "$env:LOCALAPPDATA\Programs\koyomi"
+mkdir -Force $d | Out-Null
+curl.exe -fsSL -o "$d\koyomi.zip" https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-windows-x64.zip
+tar.exe -xf "$d\koyomi.zip" -C $d koyomi.exe
+&amp; "$d\koyomi.exe"</code></pre>
+<p class="note">「VCRUNTIME140.dll が見つからない」と出たときは、Microsoft の <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Visual C++ 再頒布可能パッケージ</a>を入れると動きます。</p>
 <h3>Linux（Intel / AMD）</h3>
 <pre><code>mkdir -p ~/.local/bin
 curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-linux-x64.tar.gz | tar xz -C ~/.local/bin koyomi</code></pre>
 <h3>Linux（arm64。Raspberry Pi など）</h3>
 <pre><code>mkdir -p ~/.local/bin
 curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-linux-arm64.tar.gz | tar xz -C ~/.local/bin koyomi</code></pre>
-<h3>起動する</h3>
+<h3>起動する（Mac と Linux）</h3>
 <pre><code>~/.local/bin/koyomi</code></pre>
 <p><code>~/.local/bin</code> にパスが通っていれば、<code>koyomi</code> だけで起動します。終わるときは <kbd>q</kbd> を押します。</p>
 <h3>消す</h3>
-<p>ファイルを1つ消せば終わりです。</p>
+<p>Mac と Linux では、ファイルを1つ消せば終わりです。</p>
 <pre><code>rm ~/.local/bin/koyomi</code></pre>
-<p class="note">Intel の Mac と Windows 用は、まだありません。ファイルは <a href="https://github.com/mktoho12/koyomi/releases/latest">GitHub のリリースページ</a>からも取れます。</p>
+<p>Windows では、フォルダごと消します。</p>
+<pre><code>Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\koyomi"</code></pre>
+<p class="note">Intel の Mac 用は、まだありません。ファイルは <a href="https://github.com/mktoho12/koyomi/releases/latest">GitHub のリリースページ</a>からも取れます。</p>
 </div></section>
 
 <section id="usage"><h2>使い方</h2><div>

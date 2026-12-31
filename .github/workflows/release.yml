@@ -41,14 +41,42 @@ jobs:
           cp -r LICENSE licenses out/
           tar -C out -czf "koyomi-${{ matrix.name }}.tar.gz" koyomi LICENSE licenses
           gh release upload "$TAG" "koyomi-${{ matrix.name }}.tar.gz"
+  build-windows:
+    needs: draft
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      BLOOD_CPU: x86-64
+      PYTHONUTF8: "1"
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Blood を入れる
+        run: |
+          Invoke-WebRequest https://raw.githubusercontent.com/anomalyco/blood/v0.0.28/tools/install/install.ps1 -OutFile $env:RUNNER_TEMP\install.ps1
+          & $env:RUNNER_TEMP\install.ps1 -Version 0.0.28
+          "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File $env:GITHUB_PATH -Append
+      - run: blood test
+      - run: blood build koyomi.main -o koyomi.exe
+      - name: zip にまとめ、取り出したものを起動して確かめる
+        run: |
+          Compress-Archive -Path koyomi.exe, LICENSE, licenses -DestinationPath koyomi-windows-x64.zip
+          mkdir check | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf koyomi-windows-x64.zip -C check koyomi.exe
+          pip install pywinpty
+          python scripts/smoke_win.py .\check\koyomi.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: 下書きに添付する
+        run: gh release upload $env:TAG koyomi-windows-x64.zip
   publish:
-    needs: build
+    needs: [build, build-windows]
     runs-on: ubuntu-24.04
     env:
       GH_REPO: ${{ github.repository }}
     steps:
       - run: |
           gh release download "$TAG"
-          sha256sum koyomi-*.tar.gz | tee SHA256SUMS.txt
+          sha256sum koyomi-* | tee SHA256SUMS.txt
           gh release upload "$TAG" SHA256SUMS.txt
           gh release edit "$TAG" --draft=false --latest

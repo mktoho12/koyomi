@@ -38,7 +38,7 @@ cd koyomi</code></pre>
 <p><code>package.blood</code> に、使うライブラリを書きます。</p>
 <pre><code>Package {
     name: "koyomi"
-    version: "1.0.0"
+    version: "1.0.1"
     entry: "koyomi.main"
     toolchain: "0.0.28"
     ffi: Ffi {}
@@ -95,9 +95,9 @@ cd koyomi</code></pre>
 }</code></pre>
 <p>色は、選んだ日、今日、それ以外の順に決めます。</p>
 <pre><code>fn day_style(s: State, d: std.time.Date) -&gt; tui.Style {
-    if d == s.selected { return .{ foreground: rgb(BG), background: rgb(GOLD), bold: true } }
-    if d == s.today { return .{ foreground: rgb(GOLD), bold: true, underline: true } }
-    .{ foreground: rgb(day_color(d)), bold: !holiday(d).is_empty() }
+    if d == s.selected { return selected_style(s) }
+    if d == s.today { return .{ foreground: ink(s, GOLD), bold: true, underline: true } }
+    .{ foreground: ink(s, day_color(d)), bold: !holiday(d).is_empty() }
 }</code></pre>
 <p>画面の大きさは <code>v.width()</code> と <code>v.height()</code> でわかります。12か月が入らなければ、1か月だけを描きます。</p>
 </div></section>
@@ -159,8 +159,9 @@ rm -rf ~/.blood ~/.cache/blood</code></pre>
 <li><code>let mut</code> はなくなっていました。<code>let</code> だけで、あとから値を変えられます。</li>
 <li><code>tui</code> の説明書の例は <code>tui</code> だけを依存に書いていますが、<code>terminal</code> と <code>ui.tokens</code> を直接使うなら、それも書く必要がありました。</li>
 <li>月と日は専用の型で、そのままでは文字に埋め込めません。<code>d.month.to_u64()</code> のように、数に直してから使います。</li>
+<li>Windows では、背景が真っ青になることがありました。起動のしかたによって、<code>tui</code> が「16色しか出せない端末」と判断するためです。Windows ではフルカラーを指定して直しました。</li>
 </ul>
-<p>どれも <code>blood check</code> が、場所と理由を示して教えてくれました。</p>
+<p>最初の3つは <code>blood check</code> が、場所と理由を示して教えてくれました。</p>
 <p><a href="https://github.com/mktoho12/koyomi">全部のコード（GitHub）</a></p>
 </div></section>
 </main>
