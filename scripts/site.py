@@ -11,20 +11,29 @@ def logo():
         for x,c in enumerate(l):
             if c!=' ': r+=f'<rect x="{x}" y="{y*2}" width="1.02" height="{2.02 if c=="█" else 1.02}" fill="{col[y]}"/>'
     return f'<svg viewBox="0 0 15 6" preserveAspectRatio="none" role="img" aria-label="2027">{r}</svg>'
-def page(title,desc,path,up,body,script=''):
+NAV={'ja':('インストール','使い方','作り方'),'en':('Install','Usage','')}
+FOOT={'ja':'作った人: <a href="https://mktoho.dev/">mktoho</a>。コードとこのページは Claude Code が書きました。祝日は<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html">内閣府のページ</a>で確かめています。',
+'en':'Made by <a href="https://mktoho.dev/">mktoho</a>. The code and this page were written by Claude Code. Holidays are checked against the <a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html">Cabinet Office of Japan</a> (in Japanese).'}
+def page(title,desc,path,up,body,script='',lang='ja'):
+    home=up if lang=='ja' else ''
+    a,b,c=NAV[lang]
+    nav=f'<a href="{home}#install">{a}</a><a href="{home}#usage">{b}</a>'+(f'<a href="{up}making/">{c}</a>' if c else '')+'<a href="https://github.com/mktoho12/koyomi">GitHub</a>'
+    nav+='<a href="../" lang="ja" hreflang="ja">日本語</a>' if lang=='en' else f'<a href="{up}en/" lang="en" hreflang="en">English</a>'
+    alt='' if path=='making/' else '\n<link rel="alternate" hreflang="ja" href="https://koyomi.mktoho.dev/">\n<link rel="alternate" hreflang="en" href="https://koyomi.mktoho.dev/en/">\n<link rel="alternate" hreflang="x-default" href="https://koyomi.mktoho.dev/en/">'
+    og='og-en.png' if lang=='en' else 'og.png'
     return f'''<!doctype html>
-<html lang="ja">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="{desc}">
-<link rel="canonical" href="https://koyomi.mktoho.dev/{path}">
+<link rel="canonical" href="https://koyomi.mktoho.dev/{path}">{alt}
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://koyomi.mktoho.dev/{path}">
-<meta property="og:image" content="https://koyomi.mktoho.dev/og.png">
+<meta property="og:image" content="https://koyomi.mktoho.dev/{og}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{up}icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,9 +43,9 @@ def page(title,desc,path,up,body,script=''):
 </head>
 <body>
 <div class="wrap">
-<header class="top"><a class="name" href="{up or './'}">koyomi</a><nav><a href="{up}#install">インストール</a><a href="{up}#usage">使い方</a><a href="{up}making/">作り方</a><a href="https://github.com/mktoho12/koyomi">GitHub</a></nav></header>
+<header class="top"><a class="name" href="{home or './'}">koyomi</a><nav>{nav}</nav></header>
 {body}
-<footer>作った人: <a href="https://mktoho.dev/">mktoho</a>。コードとこのページは Claude Code が書きました。祝日は<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html">内閣府のページ</a>で確かめています。</footer>
+<footer>{FOOT[lang]}</footer>
 </div>
 {script}</body>
 </html>
@@ -105,6 +114,8 @@ curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-li
 <tr><th>クリック</th><td>その月の1日を選びます</td></tr>
 </table>
 <p>ターミナルで <code>koyomi --help</code> と打つと、キーの一覧が出ます。版の番号は <code>koyomi --version</code> で見られます。</p>
+<h3>表示する言語</h3>
+<p>パソコンの言語に合わせて、日本語か英語で表示します。<code>koyomi --lang ja</code> や <code>koyomi --lang en</code> で選ぶこともできます。</p>
 <h3>12か月が並ばないとき</h3>
 <p>年の表示には、横95文字、縦30行以上の画面が必要です。横101文字、縦36行以上あれば、月ごとの枠も付きます。画面が足りないときは、自動で1か月の表示になります。</p>
 <h3>下に出る情報</h3>
@@ -120,6 +131,86 @@ curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-li
 </div></section>
 </main>'''
 (O/'index.html').write_text(page('koyomi: ターミナルで開く、1年のカレンダー','1年を1画面に並べるターミナル用カレンダー。Blood で書いた小さなプログラムの、インストール方法と使い方です','', '',index,'<script src="demo.js"></script>\n'))
+R_='https://github.com/mktoho12/koyomi/releases/latest'
+def unix(n): return f'''<pre><code>mkdir -p ~/.local/bin
+curl -fsSL {R_}/download/koyomi-{n}.tar.gz | tar xz -C ~/.local/bin koyomi</code></pre>'''
+index_en=f'''<main>
+<div class="lead"><h1>A year at a glance, in your terminal</h1>
+<p>koyomi puts all twelve months on one screen, with Sundays and Japanese public holidays in red. It is a small program written in Blood, a new programming language. <span lang="ja">Koyomi</span> means “calendar” in Japanese.</p></div>
+<div class="term" id="demo" tabindex="0" role="group" aria-label="Browser version of the calendar. Arrow keys move by day, n and p by month, N and P by year">
+<div class="hd"><svg viewBox="0 0 15 6" preserveAspectRatio="none" aria-hidden="true"></svg><div></div></div><div class="months"></div><div class="ft" aria-live="polite"></div>
+<div class="keys"><button data-k="ArrowLeft" aria-label="Previous day">←</button><button data-k="ArrowRight" aria-label="Next day">→</button><button data-k="p">Prev month</button><button data-k="n">Next month</button><button data-k="P">Prev year</button><button data-k="N">Next year</button><button data-k="t">Today</button><button data-k="Enter">Zoom / year</button></div>
+</div>
+<p class="cap">This is a copy rewritten for the browser. Click inside it, then use the same keys as the real one.</p>
+
+<section id="install"><h2>Install</h2><div>
+<p>Pick the command for your computer and run it in a terminal.</p>
+<h3>Homebrew (Mac and Linux)</h3>
+<p>If you use <a href="https://brew.sh/">Homebrew</a>, this is all you need. On a Mac, koyomi needs macOS 15 or later.</p>
+<pre><code>brew install mktoho12/tap/koyomi</code></pre>
+<p>Start it with <code>koyomi</code>. Update with <code>brew upgrade koyomi</code>, and remove it with <code>brew uninstall koyomi</code>.</p>
+<h3>Scoop (Windows)</h3>
+<p>If you use <a href="https://scoop.sh/">Scoop</a>, run these two lines in PowerShell.</p>
+<pre><code>scoop bucket add mktoho12 https://github.com/mktoho12/scoop-bucket
+scoop install mktoho12/koyomi</code></pre>
+<p>Start it with <code>koyomi</code>. Update with <code>scoop update</code> and then <code>scoop update koyomi</code>, and remove it with <code>scoop uninstall koyomi</code>.</p>
+<p>If you use neither, choose from the commands below.</p>
+<h3>Mac (Apple silicon, macOS 15 or later)</h3>
+{unix('macos-arm64')}
+<h3>Mac (Intel, macOS 15 or later)</h3>
+{unix('macos-x64')}
+<h3>Windows (10 / 11)</h3>
+<p>Paste this into PowerShell. The last line starts koyomi.</p>
+<pre><code>$d = "$env:LOCALAPPDATA\\Programs\\koyomi"
+mkdir -Force $d | Out-Null
+curl.exe -fsSL -o "$d\\koyomi.zip" {R_}/download/koyomi-windows-x64.zip
+tar.exe -xf "$d\\koyomi.zip" -C $d koyomi.exe
+&amp; "$d\\koyomi.exe"</code></pre>
+<p class="note">If Windows says VCRUNTIME140.dll was not found, install Microsoft’s <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Visual C++ Redistributable</a>.</p>
+<h3>Linux (Intel / AMD)</h3>
+{unix('linux-x64')}
+<h3>Linux (arm64, such as Raspberry Pi)</h3>
+{unix('linux-arm64')}
+<h3>Start it (Mac and Linux)</h3>
+<pre><code>~/.local/bin/koyomi</code></pre>
+<p>If <code>~/.local/bin</code> is on your PATH, <code>koyomi</code> is enough. Press <kbd>q</kbd> to quit.</p>
+<h3>Remove it</h3>
+<p>If you installed without Homebrew on Mac or Linux, delete one file.</p>
+<pre><code>rm ~/.local/bin/koyomi</code></pre>
+<p>If you installed without Scoop on Windows, delete the folder.</p>
+<pre><code>Remove-Item -Recurse "$env:LOCALAPPDATA\\Programs\\koyomi"</code></pre>
+<p class="note">You can also download the files from the <a href="{R_}">GitHub release page</a>.</p>
+</div></section>
+
+<section id="usage"><h2>Usage</h2><div>
+<table>
+<tr><th><kbd>←</kbd> <kbd>→</kbd></th><td>Previous or next day (also <kbd>h</kbd> <kbd>l</kbd>)</td></tr>
+<tr><th><kbd>↑</kbd> <kbd>↓</kbd></th><td>Previous or next week (also <kbd>k</kbd> <kbd>j</kbd>)</td></tr>
+<tr><th><kbd>n</kbd> <kbd>p</kbd></th><td>Next or previous month (also <kbd>PageDown</kbd> <kbd>PageUp</kbd>)</td></tr>
+<tr><th><kbd>N</kbd> <kbd>P</kbd></th><td>Next or previous year (capital letters, so hold <kbd>Shift</kbd>)</td></tr>
+<tr><th><kbd>Enter</kbd></th><td>Switch between one month and the whole year (also <kbd>Space</kbd>)</td></tr>
+<tr><th><kbd>t</kbd></th><td>Back to today</td></tr>
+<tr><th><kbd>q</kbd></th><td>Quit (also <kbd>Esc</kbd>)</td></tr>
+<tr><th>Click</th><td>Select the first day of that month</td></tr>
+</table>
+<p>Run <code>koyomi --help</code> to see the keys in your terminal, and <code>koyomi --version</code> to see the version.</p>
+<h3>Language</h3>
+<p>koyomi follows your system language: Japanese if it is set to Japanese, English otherwise. To choose, run <code>koyomi --lang en</code> or <code>koyomi --lang ja</code>. The English display needs no Japanese font.</p>
+<h3>If you don’t see twelve months</h3>
+<p>The year view needs a terminal at least 95 columns wide and 30 rows tall. From 101 by 36, each month also gets a frame. In a smaller terminal, koyomi shows one month instead.</p>
+<h3>Holidays and supported years</h3>
+<p>koyomi covers 2022 to 2099. Holidays are calculated from current Japanese law, including substitute holidays.</p>
+<p>The dates of Vernal and Autumnal Equinox Day become official in February of the year before. For later years, koyomi marks them “(estimate)” when you select them. If the law changes, koyomi will need an update.</p>
+<h3>What the header says</h3>
+<p>“Reiwa 9” is 2027 in the Japanese calendar, which counts years by imperial era. Next to it is the animal of the year in the Japanese zodiac. “Holidays: Japan” is a reminder that the days in red are Japanese holidays, not those of your country.</p>
+</div></section>
+
+<section><h2>Source code</h2><div>
+<p>The code is on <a href="https://github.com/mktoho12/koyomi">GitHub</a> under the MIT license. There is also an article on <a href="../making/" hreflang="ja">how it was made</a>, in Japanese.</p>
+</div></section>
+</main>'''
+(O/'en').mkdir(exist_ok=True)
+(O/'en/index.html').write_text(page('koyomi: a year at a glance, in your terminal','A terminal calendar that shows the whole year on one screen, with Japanese public holidays. For Mac, Windows and Linux','en/','../',index_en,'<script src="../demo.js"></script>\n','en'))
 dstyle=fn(main,'fn day_style('); upd=fn(main,'fn update('); test1=fn(dates,'test "2027 matches'); test2=fn(dates,'test "moving'); hol=fn(dates,'pub fn holiday('); eq=fn(dates,'fn equinox('); 
 week=html.escape('''v.rich { mut v =>
     for w in 0..7u64 {
@@ -138,7 +229,7 @@ making=f'''<main>
 <p>koyomi の作りを、実際のコードを見ながら順に説明します。使った Blood は 0.0.28 です。互換性の保証がないごく初期の版なので、新しい版では書き方が変わっているかもしれません。</p></div>
 
 <section><h2>全体の形</h2><div>
-<p>ファイルは2つに分けました。<code>dates.blood</code> が日付と祝日の計算、<code>main.blood</code> が画面と操作を受け持ちます。</p>
+<p>ファイルは3つに分けました。<code>dates.blood</code> が日付と祝日の計算、<code>lang.blood</code> が日本語と英語の文章、<code>main.blood</code> が画面と操作を受け持ちます。</p>
 <p>画面には、Blood 公式の <code>tui</code> を使います。中心になるのは、次の3つの関数です。</p>
 <ul><li><code>draw</code>: 今の状態から、画面全体を描きます</li><li><code>on_key</code>: キーが押されたら、状態を変えます</li><li><code>update</code>: クリックなどの知らせを受けて、状態を変えます</li></ul>
 <p>「前の画面のどこを書き換えるか」は、考えなくて大丈夫です。毎回すべてを描けば、変わったところは <code>tui</code> が見つけてくれます。</p>

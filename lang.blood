@@ -92,7 +92,8 @@ pub fn era_line(lang: Lang, year: i32) -> str {
     let reiwa = year - 2018
     match lang {
         .Ja => "令和${reiwa}年  ${zodiac(year)}",
-        .En => "Reiwa ${reiwa}  Year of the ${zodiac_en(year)}",
+        // 自分の国の祝日だと思われないように、日本の祝日だと書いておく
+        .En => "Reiwa ${reiwa}  Year of the ${zodiac_en(year)}  Holidays: Japan",
     }
 }
 
@@ -239,7 +240,7 @@ test "English text needs no Japanese font" {
         d = std.time.add_days(d, 1)
     }
     assert is_ascii(help(.En))
-    assert era_line(.En, 2027) == "Reiwa 9  Year of the Sheep"
+    assert era_line(.En, 2027) == "Reiwa 9  Year of the Sheep  Holidays: Japan"
 }
 
 test "the language follows the locale" {

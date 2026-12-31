@@ -1,5 +1,7 @@
 # koyomi
 
+[English](README.en.md)
+
 ターミナルで開く、1年のカレンダー。プログラミング言語 [Blood](https://blood-lang.org) で書きました
 
 **https://koyomi.mktoho.dev/** （インストール、使い方、作り方）
@@ -23,6 +25,8 @@ scoop install mktoho12/koyomi
 
 そのほかの場合も、[インストール方法](https://koyomi.mktoho.dev/#install)にあるコマンドを1つ実行すれば使えます。Mac（Apple シリコン、Intel）、Windows（x86-64）、Linux（x86-64、arm64）用があります
 
+パソコンの言語に合わせて、日本語か英語で表示します。`koyomi --lang ja` や `koyomi --lang en` で選ぶこともできます。
+
 ## 自分で作る
 
 Blood 0.0.28 と clang 16 以上が必要です
@@ -39,6 +43,7 @@ blood run
 
 ```
 dates.blood   日付と祝日の計算
+lang.blood    日本語と英語の文章
 main.blood    画面と操作
 docs/         ウェブサイト（GitHub Pages）
 scripts/      起動テスト、祝日の照合、サイトの HTML 作り

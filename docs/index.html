@@ -6,6 +6,9 @@
 <title>koyomi: ターミナルで開く、1年のカレンダー</title>
 <meta name="description" content="1年を1画面に並べるターミナル用カレンダー。Blood で書いた小さなプログラムの、インストール方法と使い方です">
 <link rel="canonical" href="https://koyomi.mktoho.dev/">
+<link rel="alternate" hreflang="ja" href="https://koyomi.mktoho.dev/">
+<link rel="alternate" hreflang="en" href="https://koyomi.mktoho.dev/en/">
+<link rel="alternate" hreflang="x-default" href="https://koyomi.mktoho.dev/en/">
 <meta property="og:title" content="koyomi: ターミナルで開く、1年のカレンダー">
 <meta property="og:description" content="1年を1画面に並べるターミナル用カレンダー。Blood で書いた小さなプログラムの、インストール方法と使い方です">
 <meta property="og:type" content="website">
@@ -20,7 +23,7 @@
 </head>
 <body>
 <div class="wrap">
-<header class="top"><a class="name" href="./">koyomi</a><nav><a href="#install">インストール</a><a href="#usage">使い方</a><a href="making/">作り方</a><a href="https://github.com/mktoho12/koyomi">GitHub</a></nav></header>
+<header class="top"><a class="name" href="./">koyomi</a><nav><a href="#install">インストール</a><a href="#usage">使い方</a><a href="making/">作り方</a><a href="https://github.com/mktoho12/koyomi">GitHub</a><a href="en/" lang="en" hreflang="en">English</a></nav></header>
 <main>
 <div class="lead"><h1>ターミナルで開く、1年のカレンダー</h1>
 <p>1年を1画面に並べて、日曜と祝日を赤、土曜を青で表示します。新しいプログラミング言語 Blood で書いた、小さなプログラムです。</p></div>
@@ -85,6 +88,8 @@ curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-li
 <tr><th>クリック</th><td>その月の1日を選びます</td></tr>
 </table>
 <p>ターミナルで <code>koyomi --help</code> と打つと、キーの一覧が出ます。版の番号は <code>koyomi --version</code> で見られます。</p>
+<h3>表示する言語</h3>
+<p>パソコンの言語に合わせて、日本語か英語で表示します。<code>koyomi --lang ja</code> や <code>koyomi --lang en</code> で選ぶこともできます。</p>
 <h3>12か月が並ばないとき</h3>
 <p>年の表示には、横95文字、縦30行以上の画面が必要です。横101文字、縦36行以上あれば、月ごとの枠も付きます。画面が足りないときは、自動で1か月の表示になります。</p>
 <h3>下に出る情報</h3>
