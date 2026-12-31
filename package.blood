@@ -1,6 +1,6 @@
 Package {
     name: "koyomi"
-    version: "1.0.1"
+    version: "1.0.2"
     entry: "koyomi.main"
     toolchain: "0.0.28"
     ffi: Ffi {}

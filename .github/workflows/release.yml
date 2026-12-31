@@ -69,8 +69,40 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: 下書きに添付する
         run: gh release upload $env:TAG koyomi-windows-x64.zip
+  # Blood に Intel Mac 版はないので、Apple シリコンで変換し、Intel の Mac で起動を確かめる
+  build-macos-x64:
+    needs: draft
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      BLOOD_CPU: generic
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blood を入れる
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood build koyomi.main --target macos-x64 -o out/koyomi
+      - run: |
+          lipo -archs out/koyomi | grep -x x86_64
+          cp -r LICENSE licenses out/
+          tar -C out -czf koyomi-macos-x64.tar.gz koyomi LICENSE licenses
+      - uses: actions/upload-artifact@v4
+        with: { name: koyomi-macos-x64, path: koyomi-macos-x64.tar.gz, if-no-files-found: error }
+  check-macos-x64:
+    needs: build-macos-x64
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: koyomi-macos-x64 }
+      - run: |
+          mkdir check && tar xzf koyomi-macos-x64.tar.gz -C check
+          python3 scripts/smoke.py check/koyomi
+      - run: gh release upload "$TAG" koyomi-macos-x64.tar.gz
   publish:
-    needs: [build, build-windows]
+    needs: [build, build-windows, check-macos-x64]
     runs-on: ubuntu-24.04
     env:
       GH_REPO: ${{ github.repository }}
