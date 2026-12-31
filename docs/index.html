@@ -32,9 +32,17 @@
 
 <section id="install"><h2>インストール</h2><div>
 <p>お使いのパソコンに合うコマンドを、ターミナルに貼り付けて実行します。ほかに入れるものはありません。</p>
+<h3>Homebrew（Mac と Linux）</h3>
+<p><a href="https://brew.sh/ja/">Homebrew</a> をお使いなら、これだけで入ります。Mac は macOS 15 以降が必要です。</p>
+<pre><code>brew install mktoho12/tap/koyomi</code></pre>
+<p><code>koyomi</code> で起動します。新しい版にするときは <code>brew upgrade koyomi</code>、消すときは <code>brew uninstall koyomi</code> です。</p>
+<p>Homebrew をお使いでなければ、下から選んでください。</p>
 <h3>Mac（Apple シリコン、macOS 15 以降）</h3>
 <pre><code>mkdir -p ~/.local/bin
 curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-macos-arm64.tar.gz | tar xz -C ~/.local/bin koyomi</code></pre>
+<h3>Mac（Intel、macOS 15 以降）</h3>
+<pre><code>mkdir -p ~/.local/bin
+curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-macos-x64.tar.gz | tar xz -C ~/.local/bin koyomi</code></pre>
 <h3>Windows（10 / 11）</h3>
 <p>PowerShell に貼り付けます。最後の行で起動します。</p>
 <pre><code>$d = "$env:LOCALAPPDATA\Programs\koyomi"
@@ -53,11 +61,11 @@ curl -fsSL https://github.com/mktoho12/koyomi/releases/latest/download/koyomi-li
 <pre><code>~/.local/bin/koyomi</code></pre>
 <p><code>~/.local/bin</code> にパスが通っていれば、<code>koyomi</code> だけで起動します。終わるときは <kbd>q</kbd> を押します。</p>
 <h3>消す</h3>
-<p>Mac と Linux では、ファイルを1つ消せば終わりです。</p>
+<p>Homebrew を使わずに入れた Mac と Linux では、ファイルを1つ消せば終わりです。</p>
 <pre><code>rm ~/.local/bin/koyomi</code></pre>
 <p>Windows では、フォルダごと消します。</p>
 <pre><code>Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\koyomi"</code></pre>
-<p class="note">Intel の Mac 用は、まだありません。ファイルは <a href="https://github.com/mktoho12/koyomi/releases/latest">GitHub のリリースページ</a>からも取れます。</p>
+<p class="note">ファイルは <a href="https://github.com/mktoho12/koyomi/releases/latest">GitHub のリリースページ</a>からも取れます。</p>
 </div></section>
 
 <section id="usage"><h2>使い方</h2><div>

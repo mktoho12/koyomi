@@ -8,7 +8,13 @@
 
 ## 使う
 
-[インストール方法](https://koyomi.mktoho.dev/#install)にあるコマンドを1つ実行すれば使えます。Mac（Apple シリコン）、Windows（x86-64）、Linux（x86-64、arm64）用があります
+Homebrew をお使いなら、次のコマンドで入ります。
+
+```
+brew install mktoho12/tap/koyomi
+```
+
+そのほかの場合も、[インストール方法](https://koyomi.mktoho.dev/#install)にあるコマンドを1つ実行すれば使えます。Mac（Apple シリコン、Intel）、Windows（x86-64）、Linux（x86-64、arm64）用があります
 
 ## 自分で作る
 
